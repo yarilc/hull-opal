@@ -359,6 +359,57 @@ Unavailable in this session:
 Qualification of the new policy identity and authenticated checks move to
 "Follow-up after closure" on a supported rootless Podman host.
 
+## Change: enable-opal-yolo-mode (2026-12-09)
+
+Opal now declares `HULL_OPAL_YOLO` through the shared profile field
+`native.approval_bypass_env`. The shared core validates the boolean before any
+engine query, setup saves the preference, and the managed launch environment
+lets a caller override the saved value. Opal's approval hook selects `--yolo`
+only for a bare session or an explicit leading `run`; its command hook supplies
+the `rovodev run` prefix and consumes that `run`, so the native flag lands
+before the forwarded arguments. Other native commands, shell mode and the
+qualification probe keep their existing dispatch.
+
+### Version evidence
+
+The operator's `acli rovodev run --help` identifies `--disable-permission-checks`
+and `--yolo` as aliases and describes their scope; the transcript and its source
+are recorded in the change's `design.md`. The pinned CLI in this checkout is
+`1.3.42-stable` (`ACLI_VERSION` in `Containerfile`, matching `tested.cli` in
+`agent/policies/default.json`), the version observed by the credential-free
+spike and by the image build recorded above. No new authenticated probe was run:
+the flag's behavior was established from the operator help transcript and
+verified through generated arguments only. Authenticated confirmation of Rovo
+Dev tool permissions remains separately authorized operator verification.
+
+### Checks run in this session
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest discover -s tests -p test_wrapper.py` | 21 tests: the new and existing unrestricted YOLO, dispatch, help and hardening cases pass; 1 pre-existing provider case (`test_account_profile_is_exact_and_carries_no_credentials`) still fails on the `/proc/self/fd` socket bind; 2 provider-only YOLO cases skip for that reason |
+| `python3 -B -m unittest discover -s tests -p test_setup_wrapper.py` | passed (13 tests): basic setup saves `yolo=true`, advanced setup saves either choice, a saved `false` loads, and caller values including an explicit empty override win |
+| `python3 -B -m unittest discover -s tests -p test_alignment.py` | passed (30 tests); profile and launcher declarations agree |
+| `python3 -B -m unittest discover -s tests -p test_agent_profile.py` | passed (26 tests, 1 environment skip) |
+| `python3 -B -m unittest discover -s tests -p test_reference_copy.py` | passed (5 tests, byte identity with the adopted shared files) |
+| `python3 -B -m unittest discover -s tests -p test_image_pins.py` | passed (2 tests) |
+| `python3 -B -m unittest discover -s tests -p test_rovo_policy.py` | passed (7 tests) |
+| `python3 -B -m unittest discover -s tests -p test_spike_rovo_dev.py` | passed (9 tests) |
+| `python3 -I ../hull-core/tools/render_docs.py --target . --templates ../hull-core --tag hull-ref-13 --check` | passed; the new help and notes were rendered through the reference templates |
+| `bash -n hull-opal.sh agent/launcher.sh tools/spike-rovo-dev.sh` | passed |
+| `git diff --check` | passed |
+| `openspec validate enable-opal-yolo-mode --strict` | passed |
+| ShellCheck 0.11.0 (`bash ../hull-core/tools/shellcheck.sh .`) | unavailable: pulling the pinned image failed on DNS resolution of `registry-1.docker.io`; no local fallback was used |
+
+The argument checks cover case-insensitive `1/true/yes` and `0/false/no` plus
+an empty value, spaced and empty arguments after an explicit `run`, argument
+separators, manually supplied `--yolo` and `--disable-permission-checks`, an
+invalid value refused before the engine, unchanged `auth login`/`config`/top-level
+help argv with the preference enabled, shell-mode exclusion, and identical
+capability, security, network, budget and environment arguments with YOLO off
+and on. Provider-mode argv and hardening comparisons are implemented in the
+wrapper tests but skip here because the synthetic egress proxy cannot bind its
+Unix socket; they move to the supported-host follow-up below.
+
 ## Runner modes unavailable in this session
 
 The following opt-in real-engine modes are present in the checkout but cannot
@@ -443,6 +494,11 @@ self-update is used.
 - Validate native Windows PowerShell 5.1 and Apple Silicon macOS.
 - With separate operator authorization, verify real account login and a minimal
   Rovo Dev request, and record the tested version and effective destinations.
+- On a host where the synthetic egress proxy can bind its socket, run the two
+  skipped `test_wrapper.py::ProviderTests` YOLO cases for exact provider argv
+  and unchanged hardening/policy, then confirm the wrapper's permission scope
+  with an authorized Rovo Dev session that invokes an Atlassian-data tool and a
+  user-configured MCP server.
 
 ## Adoption of hull-ref-13 (2026-12-09)
 

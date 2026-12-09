@@ -1,2 +1,7 @@
+  HULL_OPAL_YOLO   1, true, or yes adds Rovo Dev's --yolo to ordinary sessions
+                          (default: the preference saved by setup); 0, false, no,
+                          or an empty value disables it for one invocation. The
+                          flag skips file and Bash confirmations; Atlassian data
+                          and configured MCP tools keep their own permissions
   HULL_OPAL_AGENTS_DIR exactly 1 mounts ~/.agents read-only
                           (default: not mounted)

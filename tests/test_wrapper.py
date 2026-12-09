@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,20 @@ WRAPPER = ROOT / 'hull-opal.sh'
 FAKE = (ROOT / 'tests/fake_podman.py').read_text()
 sys.path.insert(0, str(ROOT / 'tests'))
 from test_launcher import build_inputs_hash, synthetic_install  # noqa: E402
+
+
+def proxy_socket_supported():
+    """The synthetic egress proxy needs a Unix socket bound through /proc/self/fd."""
+    try:
+        descriptor = os.open('.', os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            with socket.socket(socket.AF_UNIX) as sock:
+                sock.bind(f'/proc/self/fd/{descriptor}/probe.sock')
+        finally:
+            os.close(descriptor)
+    except OSError:
+        return False
+    return True
 
 
 class WrapperTests(unittest.TestCase):
@@ -82,8 +97,10 @@ class WrapperTests(unittest.TestCase):
         self.assertIn('HULL_OPAL_AGENTS_DIR', result.stdout)
         self.assertIn('rovodev-account: as.atlassian.com, api.atlassian.com, api.statsig.com, '
                       'mcp.atlassian.com', result.stdout)
-        self.assertLess(result.stdout.index('HULL_OPAL_NETWORK'), result.stdout.index('HULL_OPAL_AGENTS_DIR'))
-        self.assertNotIn('HULL_OPAL_YOLO', result.stdout)
+        self.assertLess(result.stdout.index('HULL_OPAL_NETWORK'), result.stdout.index('HULL_OPAL_YOLO'))
+        self.assertLess(result.stdout.index('HULL_OPAL_YOLO'), result.stdout.index('HULL_OPAL_AGENTS_DIR'))
+        self.assertIn('Atlassian data', result.stdout)
+        self.assertIn('MCP', result.stdout)
         self.assertEqual(self.calls(), [])
 
     def test_help_has_no_engine_or_state_side_effects(self):
@@ -106,6 +123,69 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(create[-5], 'localhost/hull-opal:latest')
         self.assertNotIn('--privileged', create)
         self.assertFalse(any('podman.sock' in a for a in create))
+
+    def test_yolo_flag_is_added_only_for_bare_and_explicit_run_sessions(self):
+        for value, expected in (('1', ['rovodev', 'run', '--yolo']),
+                                ('TRUE', ['rovodev', 'run', '--yolo']),
+                                ('yes', ['rovodev', 'run', '--yolo']),
+                                ('', ['rovodev']), ('0', ['rovodev']),
+                                ('false', ['rovodev']), ('NO', ['rovodev'])):
+            with self.subTest(value=value):
+                self.log.unlink(missing_ok=True)
+                result = self.run_wrapper(HULL_OPAL_YOLO=value)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.agent_create()[-len(expected):], expected)
+
+    def test_explicit_run_is_consumed_and_arguments_keep_their_boundaries(self):
+        for arguments in (('',), ('-p', 'hello world', ''), ('--', 'run', '')):
+            with self.subTest(arguments=arguments):
+                self.log.unlink(missing_ok=True)
+                result = self.run_wrapper('run', *arguments, HULL_OPAL_YOLO='1')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                expected = ['rovodev', 'run', '--yolo', *arguments]
+                self.assertEqual(self.agent_create()[-len(expected):], expected)
+
+    def test_native_permission_flags_are_forwarded_without_the_managed_flag(self):
+        for flag in ('--yolo', '--disable-permission-checks'):
+            with self.subTest(flag=flag):
+                self.log.unlink(missing_ok=True)
+                result = self.run_wrapper('run', flag, HULL_OPAL_YOLO='0')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.agent_create()[-3:], ['rovodev', 'run', flag])
+
+    def test_other_native_commands_ignore_the_approval_preference(self):
+        for arguments in (('auth', 'login'), ('config',), ('--help',)):
+            with self.subTest(arguments=arguments):
+                self.log.unlink(missing_ok=True)
+                result = self.run_wrapper(*arguments, HULL_OPAL_YOLO='1')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                expected = ['rovodev', *arguments]
+                self.assertEqual(self.agent_create()[-len(expected):], expected)
+
+    def test_shell_mode_ignores_the_approval_preference(self):
+        result = self.run_wrapper('--hull-shell', '-c', 'echo ok', HULL_OPAL_YOLO='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        create = self.agent_create()
+        self.assertNotIn('rovodev', create)
+        self.assertNotIn('--yolo', create)
+        self.assertEqual(create[-2:], ['-c', 'echo ok'])
+
+    def test_yolo_does_not_change_container_construction(self):
+        options = ('--cap-drop', '--security-opt', '--network', '--read-only', '--userns',
+                   '--pids-limit', '--memory', '--cpu-quota', '--env')
+        constructions = []
+        for value in ('0', '1'):
+            with self.subTest(value=value):
+                self.log.unlink(missing_ok=True)
+                result = self.run_wrapper(HULL_OPAL_YOLO=value)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                create = self.agent_create()
+                constructions.append({option: self.options(create, option) for option in options})
+        self.assertEqual(constructions[0], constructions[1])
+
+    def test_invalid_yolo_value_stops_before_the_engine(self):
+        result = self.run_wrapper(HULL_OPAL_YOLO='maybe')
+        self.assert_refused_before_engine(result, 'HULL_OPAL_YOLO must be 0, 1, true, false, yes, or no')
 
     def test_account_login_uses_rovodev_auth_login(self):
         profile = json.loads((ROOT / 'agent/profile.json').read_text())
@@ -132,7 +212,7 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(profile['native']['config_home'], '.rovodev')
         self.assertEqual(profile['native']['shared_dirs'], ['.config/acli', '.local/share/acli'])
         self.assertTrue(profile['native']['private_shared_dirs'])
-        self.assertNotIn('approval_bypass_env', profile['native'])
+        self.assertEqual(profile['native']['approval_bypass_env'], 'HULL_OPAL_YOLO')
 
     def test_global_skills_require_exact_opt_in_and_are_read_only(self):
         (self.home / '.agents').mkdir()
@@ -169,8 +249,9 @@ class ProviderTests(WrapperTests):
         self.runtime = self.base / 'runtime'
         self.runtime.mkdir(mode=0o700)
 
-    def run_provider(self, profile, **env):
-        return self.run_wrapper('-p', 'test', wrapper=self.wrapper, HULL_OPAL_NETWORK='provider',
+    def run_provider(self, profile, *args, **env):
+        arguments = args or ('-p', 'test')
+        return self.run_wrapper(*arguments, wrapper=self.wrapper, HULL_OPAL_NETWORK='provider',
                                 HULL_OPAL_NETWORK_PROFILE=profile,
                                 HULL_OPAL_NETWORK_POLICY=str(self.policy),
                                 HULL_OPAL_NETWORK_RUNTIME_DIR=str(self.runtime),
@@ -234,10 +315,43 @@ print('fixture-policy')
         self.assertIn('required authentication hosts', result.stderr)
         self.assertFalse([c for c in self.calls() if c[0] == 'create'])
 
+    @unittest.skipUnless(proxy_socket_supported(), 'synthetic egress readiness needs a Unix socket bind unavailable in this session')
+    def test_provider_yolo_flag_follows_the_run_subcommand(self):
+        result = self.run_provider('rovodev-account', HULL_OPAL_YOLO='yes')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.agent_create()[-3:], ['rovodev', 'run', '--yolo'])
+        self.log.unlink(missing_ok=True)
+        result = self.run_provider('rovodev-account', 'run', 'review', HULL_OPAL_YOLO='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.agent_create()[-4:], ['rovodev', 'run', '--yolo', 'review'])
+
+    @unittest.skipUnless(proxy_socket_supported(), 'synthetic egress readiness needs a Unix socket bind unavailable in this session')
+    def test_provider_yolo_does_not_change_hardening_or_policy(self):
+        constructions = []
+        for value in ('0', '1'):
+            with self.subTest(value=value):
+                self.log.unlink(missing_ok=True)
+                result = self.run_provider('rovodev-account', HULL_OPAL_YOLO=value)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                create = self.agent_create()
+                environment = [entry for entry in self.environment(create)
+                               if entry.startswith(('HULL_OPAL_NETWORK_PROFILE=', 'HULL_OPAL_NETWORK_POLICY='))]
+                constructions.append((environment, {
+                    option: self.options(create, option) for option in
+                    ('--cap-drop', '--security-opt', '--network', '--pids-limit', '--memory', '--cpu-quota')}))
+        self.assertEqual(constructions[0], constructions[1])
+
     # The unrestricted cases of the parent run once, there.
     test_help_documents_provider_hosts_and_skills_opt_in = None
     test_help_has_no_engine_or_state_side_effects = None
     test_arguments_are_forwarded_after_the_protected_prefix = None
+    test_yolo_flag_is_added_only_for_bare_and_explicit_run_sessions = None
+    test_explicit_run_is_consumed_and_arguments_keep_their_boundaries = None
+    test_native_permission_flags_are_forwarded_without_the_managed_flag = None
+    test_other_native_commands_ignore_the_approval_preference = None
+    test_shell_mode_ignores_the_approval_preference = None
+    test_yolo_does_not_change_container_construction = None
+    test_invalid_yolo_value_stops_before_the_engine = None
     test_account_login_uses_rovodev_auth_login = None
     test_shell_mode_never_adds_the_rovodev_prefix = None
     test_state_conflict_stops_before_the_engine = None
