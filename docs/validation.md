@@ -452,6 +452,7 @@ Copied from `hull-core` tag `hull-ref-13` (commit `48971b7`): `launcher/core.sh`
 | --- | --- |
 | `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | 61 tests, OK, 1 skipped; includes the sibling-tag archive comparison and the byte-identity manifest |
 | `python3 -I ../hull-core/tools/legacy-names.py .` | exit 0, no output |
+| Offline schema 3 recipe check (`python3 /Volumes/SSD1/Workspace/sandboxes/.release-ref13-logs/schema3-check.py`) | Passed: a schema 3 recipe with clean state is accepted, and a `.config/acli/cache` state path is refused naming the Rovo Dev owner; 17 family reserved paths loaded from the adopted `setup/family-paths.json`. |
 | `python3 -I ../hull-core/tools/render_docs.py --target . --tag hull-ref-13 --check` | exit 0 before an unrelated in-session planning change edited the rendered `docs/security.md`; see session note below |
 | `git diff --check` | exit 0, no whitespace errors |
 | `bash -n hull-opal.sh agent/launcher.sh tests/run-runtime.sh tests/image-smoke.sh tools/spike-rovo-dev.sh` | exit 0 |
