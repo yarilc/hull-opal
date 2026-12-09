@@ -113,6 +113,59 @@ Setup coverage proved the guided questionnaire records `network=provider`,
 `acli rovodev auth login`), private isolated state,
 the exact `rovodev-account` provider profile and no approval bypass.
 
+## Change: clean-image-home-for-acli-config (2026-12-09)
+
+`Containerfile` now recreates `/hull-home` empty with mode `1777` at the end of
+both build-time layers that run tools with `HOME=/hull-home`: the pinned ACLI
+install and verification layer and the pinned `npm install` layer. The change
+adds regression assertions to `tests/image-smoke.sh` and
+`tests/test_runtime.py` for shared-state `.config/acli` traversal/writability
+and the absence of `/hull-home/.npm`.
+
+Checks ran from the checkout root with
+`HULL_TEST_TMPDIR="$PWD/.test-state"`:
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest discover -s tests -p 'test_image_pins.py' -v` | passed (2 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_alignment.py' -v` | passed (21 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_reference_copy.py' -v` | passed (5 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_agent_profile.py' -v` | passed (26 tests, 1 environment skip) |
+| `python3 -B -m unittest discover -s tests -p 'test_wrapper.py' -v` | 10 passed, 1 environment failure (details below) |
+| `python3 -B -m unittest discover -s tests -p 'test_runtime.py' -v` | skipped (6 tests, `HULL_RUNTIME_TESTS` unset) |
+| `bash -n hull-opal.sh agent/launcher.sh tools/spike-rovo-dev.sh` | passed |
+| `bash -n tests/image-smoke.sh` | passed |
+| `python3 -B -m py_compile tests/test_runtime.py` | passed |
+| `git diff --check` | passed |
+
+`tests/test_wrapper.py::ProviderTests::test_account_profile_is_exact_and_carries_no_credentials`
+fails in this session with `PermissionError: [Errno 1] Operation not permitted`
+when the synthetic provider installation binds a Unix socket through
+`/proc/self/fd/<fd>/proxy.sock`. The failure is in the shared synthetic network
+control helper copied unchanged from `hull-core`; it reproduces with the
+temporary directory outside this checkout, and provider-mode cases also fail
+on the untouched `hull-slate` checkout here. It is an environment limitation,
+not a regression from this change. The other ten `test_wrapper.py` cases pass.
+
+Unavailable in this session:
+
+- `bash ../hull-core/tools/shellcheck.sh .` — no local `shellcheck` binary,
+  and the pinned image `docker.io/koalaman/shellcheck@sha256:b9389b73c8f26f710a7171cb7d8848a34a9c1e07a7865e727c9ec4ce99f9a83f`
+  cannot be pulled: `lookup registry-1.docker.io: Temporary failure in name
+  resolution`. (The task text's `../../hull-core` path is wrong from the
+  checkout root; the correct path is `../hull-core/tools/shellcheck.sh`.)
+- Rebuilding `localhost/hull-opal:latest` — the only Podman context is
+  `tcp://127.0.0.1:2375`, which the wrapper refuses with `hull-opal: remote
+  TCP/SSH Podman contexts are not supported; use a local Unix socket`; no
+  `hull-opal` image is cached locally and the build inputs need network
+  fetches.
+- `HULL_RUNTIME_TESTS=1 python3 -B -m unittest discover -s tests -p
+  'test_runtime.py' -v` — all six cases, including the five that predate this
+  change, stop with the same TCP-context refusal. The new shared-state
+  assertions in `tests/image-smoke.sh` and `tests/test_runtime.py` are
+  therefore added but could not be exercised against a real session here.
+- Windows PowerShell checks remain unavailable as recorded above.
+
 ## Runner modes unavailable in this session
 
 The following opt-in real-engine modes are present in the checkout but cannot

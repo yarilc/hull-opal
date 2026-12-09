@@ -17,6 +17,16 @@ nano --version >/dev/null
 mkdir -p "$HULL_OPAL_CONFIG_DIR"
 [[ -w "$HULL_OPAL_CONFIG_DIR" && -w /tmp && ! -w /usr ]]
 
+# Shared-state ACLI configuration must be traversable and writable by the
+# non-root caller: a root-owned 0700 /hull-home/.config copied up from the
+# image would make this directory unreachable even when bind-mounted.
+[[ -d /hull-home/.config/acli && -w /hull-home/.config/acli ]]
+sentinel=/hull-home/.config/acli/.image-smoke-sentinel
+touch "$sentinel"
+rm -f "$sentinel"
+# Build-time acli and npm steps must leave no root-owned state in the image.
+[[ ! -e /hull-home/.npm ]]
+
 # The official binary is native and matches the container architecture. No
 # extra runtime libraries are needed because the pinned artifact is static.
 case $(uname -m) in

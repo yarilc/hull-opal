@@ -79,9 +79,12 @@ RUN set -eu; \
     rm -rf /tmp/acli.tar.gz "/tmp/acli_${ACLI_VERSION}_linux_${TARGETARCH}"; \
     /usr/local/bin/acli --version; \
     /usr/local/bin/acli --help > /dev/null; \
-    /usr/local/bin/acli rovodev auth login --help > /dev/null
+    /usr/local/bin/acli rovodev auth login --help > /dev/null; \
+    rm -rf /hull-home && mkdir -m 1777 /hull-home
 
-RUN npm install --global --omit=dev --ignore-scripts "@fission-ai/openspec@${OPENSPEC_VERSION}"
+RUN npm install --global --omit=dev --ignore-scripts "@fission-ai/openspec@${OPENSPEC_VERSION}" \
+    && rm -rf /hull-home \
+    && mkdir -m 1777 /hull-home
 
 WORKDIR /workspace
 COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/
