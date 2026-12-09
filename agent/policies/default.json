@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "rovodev-2026-12-09-v1",
+  "revision": "rovodev-2026-12-09-v2",
   "source_date": "2026-12-09",
   "sources": ["https://acli.atlassian.com/linux/1.3.42-stable/",
               "https://developer.atlassian.com/cloud/acli/guides/install-linux/"],
@@ -14,7 +14,9 @@
       "authentication": "account",
       "disable_optional_traffic": true,
       "destinations": [
-        {"host": "as.atlassian.com", "port": 443}
+        {"host": "as.atlassian.com", "port": 443},
+        {"host": "api.atlassian.com", "port": 443},
+        {"host": "api.statsig.com", "port": 443}
       ]
     }
   }

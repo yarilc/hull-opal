@@ -23,8 +23,10 @@ The credential-free spike was run in this session with
 It observed `acli version 1.3.42-stable`, the `.config/acli` state files, no
 leftover processes or listeners from bounded startup, and exactly one CONNECT
 authority, `as.atlassian.com:443`. Results are recorded in the change's
-`design.md`. Authenticated login, authenticated destinations and Rovo Dev state
-were not probed; they remain separately authorized operator checks.
+`design.md`. This one-host observation is historical evidence from the original
+spike, not the shipped three-host allowlist. Authenticated login, authenticated
+destinations and Rovo Dev state were not probed; they remain separately
+authorized operator checks.
 
 ## Runtime image
 
@@ -231,6 +233,70 @@ Unavailable in this session:
 The end-to-end check that the plugin runtime downloads once into
 `~/.local/share/acli` (or `<host_root>/shared/.local/share/acli` on Podman
 Machine hosts) and is reused across sessions moves to follow-up after closure.
+
+## Change: allow-opal-provider-endpoints (2026-12-09)
+
+The shipped `rovodev-account` profile and protected policy now admit exactly
+`as.atlassian.com:443`, `api.atlassian.com:443` and `api.statsig.com:443`. The
+policy revision advanced to `rovodev-2026-12-09-v2`; its identity is
+`rovodev-2026-12-09-v2 c6c8fbb869b87fc74273cbce8ae218d611c4c5c32be4b10f53cbc6426c1e4b28`.
+The one-host spike observation above remains historical evidence, not the
+shipped allowlist.
+
+Checks ran from the checkout root with `HULL_TEST_TMPDIR="$PWD/.test-state"`.
+Independent groups ran in parallel sub-agents: shared policy/TLS/reference
+checks, wrapper-owned suites, and static/qualification checks.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest discover -s tests -p 'test_network_policy.py' -v` | passed (16 tests, 1 environment skip for native protected ancestors) |
+| `python3 -B -m unittest discover -s tests -p 'test_tls_client_hello.py' -v` | passed (11 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_tls_proxy.py' -v` | passed (12 tests, including the real OpenSSL retry binding case) |
+| `python3 -B -m unittest discover -s tests -p 'test_reference_copy.py' -v` | passed (5 tests, byte identity with `hull-ref-12`) |
+| `python3 -B -m unittest discover -s tests -p 'test_rovo_policy.py' -v` | passed (7 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_wrapper.py' -v` | 11 passed, 1 environment failure (details below) |
+| `python3 -B -m unittest discover -s tests -p 'test_alignment.py' -v` | passed (21 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_agent_profile.py' -v` | passed (26 tests, 1 environment skip) |
+| `python3 -B -m unittest discover -s tests -p 'test_setup_wrapper.py' -v` | passed (11 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_image_pins.py' -v` | passed (2 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_spike_rovo_dev.py' -v` | passed (9 tests) |
+| `python3 -I ../hull-core/tools/render_docs.py --target . --templates ../hull-core --tag hull-ref-12 --check` | passed |
+| `bash -n hull-opal.sh agent/launcher.sh tools/spike-rovo-dev.sh` | passed |
+| `git diff --check` | passed |
+| `openspec validate allow-opal-provider-endpoints --strict` | passed; the change is valid |
+
+The new wrapper-owned cases cover the accepted three host and port pairs,
+rejection of an undeclared hostname and of a non-443 port, and rejection of the
+old one-host policy before any application container is created. The shared
+synthetic control helper only records arguments, so the last case installs a
+policy-checking variant in the disposable synthetic installation; it applies the
+copied host-side validator to the selected policy.
+
+Unavailable in this session:
+
+- `bash ../hull-core/tools/shellcheck.sh .` — exit 125: `lookup registry-1.docker.io: Temporary failure in name resolution` while pulling the pinned
+  `docker.io/koalaman/shellcheck@sha256:b9389b73c8f26f710a7171cb7d8848a34a9c1e07a7865e727c9ec4ce99f9a83f`
+  image; no local `shellcheck` binary.
+- `tests/run-runtime.sh --qualification` and `./hull-opal.sh --hull-qualify` —
+  the only engine is the remote TCP context `tcp://127.0.0.1:2375`, which the
+  wrapper refuses (`remote TCP/SSH Podman contexts are not supported; use a
+  local Unix socket`). No local rootless Unix socket exists; attempting
+  `podman --url unix:///run/user/1000/podman/podman.sock info` failed with
+  `dial unix ... socket: operation not permitted`. The installed release could
+  therefore not be checked here for selection of the bundled policy with the
+  new identity or for a passing credential-free qualification. No container,
+  volume or listener was left behind.
+- `test_wrapper.py::ProviderTests::test_account_profile_is_exact_and_carries_no_credentials`
+  fails with `PermissionError: [Errno 1] Operation not permitted` when the
+  shared synthetic control helper binds `/proc/self/fd/<fd>/proxy.sock`. It is
+  the same environment limitation recorded for the two earlier changes in this
+  checkout, not a regression from the three-host policy. The two other
+  provider cases pass.
+- Authenticated endpoint checks for `api.atlassian.com:443` and
+  `api.statsig.com:443` remain separately authorized operator verification.
+
+Qualification of the new policy identity and authenticated checks move to
+"Follow-up after closure" on a supported rootless Podman host.
 
 ## Runner modes unavailable in this session
 

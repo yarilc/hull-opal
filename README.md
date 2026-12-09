@@ -99,7 +99,7 @@ Restricted modes never fall back to `unrestricted` automatically.
 
 | Method | How to authenticate | Allowed hosts |
 | --- | --- | --- |
-| `account` | `hull-opal auth login` | `as.atlassian.com` |
+| `account` | `hull-opal auth login` | `as.atlassian.com`, `api.atlassian.com`, `api.statsig.com` |
 
 Remote inference sends prompts and selected context to the configured provider. Offline and mirror modes cannot reach a hosted model. See the [network contract](docs/network-contract.md#remote-inference-and-data-confidentiality).
 
