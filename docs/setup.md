@@ -1,0 +1,68 @@
+# Interactive sandbox setup
+
+The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
+The shared `setup/` components are copied unchanged from `hull-core` at the
+reference tag recorded in [the network contract](network-contract.md). Rovo Dev
+values come from `agent/profile.json`; harness-specific detail stays in
+[docs/rovo-dev.md](rovo-dev.md).
+
+Setup is the mandatory first step for new users. Run
+`bash ./hull-opal.sh --hull-setup` from a reviewed checkout as the non-root
+Linux/WSL user who will use the sandbox. On desktop, follow the
+[macOS guide](macos.md) or the [Windows guide](windows.md). Podman and its
+rootless dependencies must already be installed. Host Python 3, Bash and GNU
+coreutils are also required. Setup needs terminal stdin/stdout; redirected
+answers and combinations with launch flags or Rovo Dev arguments are rejected.
+Help is always available through `--hull-help` without loading preferences or
+using Podman.
+
+## Choices
+
+Basic setup asks for the Podman endpoint and the authentication method. The
+`account` method reuses Rovo Dev account login through ACLI
+(`hull-opal auth login`) and selects the protected `rovodev-account` profile
+with exactly these HTTPS destinations: `as.atlassian.com:443`,
+`api.atlassian.com:443`, `api.statsig.com:443` and `mcp.atlassian.com:443`.
+Setup never asks for credentials. Real-account verification is operator
+follow-up and requires separate authorization.
+
+Advanced setup additionally covers network access (`provider`, `mirror`,
+`offline` or `unrestricted`), shared or isolated state, permission bypass,
+worktree scope, host CA trust, installation and command paths, and the Podman
+endpoint. The saved choice is offered for review on reruns; Enter keeps it.
+A direct launch with `HULL_OPAL_NETWORK` unset or empty selects `provider`;
+without a protected installation and saved provider settings the launcher
+stops with setup guidance before engine queries or state creation.
+
+## Rovo Dev state
+
+Three private caller-owned directories are used and never copied into the
+image: `.rovodev` (configuration home, overridable with
+`HULL_OPAL_CONFIG_DIR`), `.config/acli` (ACLI configuration and account data)
+and `.local/share/acli` (the downloaded plugin runtime, mounted read/write
+without `noexec`). `HULL_OPAL_STATE_DIR` selects an isolated private home and
+conflicts with `HULL_OPAL_CONFIG_DIR`. Unsafe ownership or permissions stop the
+launch without automatic repair.
+
+Global skills under `~/.agents` are never mounted unless
+`HULL_OPAL_AGENTS_DIR` is exactly `1`, in which case the physical host
+directory is mounted read-only at `/hull-home/.agents`. Repository
+`.agents/skills` remain available through the ordinary workspace mount.
+
+## OpenSpec toolchain
+
+The image does not bundle the OpenSpec CLI and sessions do not share the
+host's OpenSpec configuration directory. Add the OpenSpec toolchain from the
+[`openspec-toolchain`](toolchains.md#standalone-toolchain-repositories) kit to
+keep using it. Its configuration persists as
+[toolchain state](toolchains.md#toolchain-state) under `<area>/openspec/`, so
+it cannot conflict with Rovo Dev's reserved paths. A wrapper still on an older
+reference tag refuses schema 3 recipes; adopt this release in every wrapper
+before recreating a machine with a schema 3 snapshot.
+
+## Verification
+
+After setup, `hull-opal --hull-version` confirms the installed product and
+`hull-opal --hull-help` lists all options and environment variables. See
+[the validation record](validation.md) for the checks available in the working
+session and the remaining host and real-account follow-up.
