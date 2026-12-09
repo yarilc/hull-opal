@@ -298,6 +298,67 @@ Unavailable in this session:
 Qualification of the new policy identity and authenticated checks move to
 "Follow-up after closure" on a supported rootless Podman host.
 
+## Change: allow-opal-atlassian-mcp-endpoint (2026-12-09)
+
+The shipped `rovodev-account` profile and protected policy now admit exactly
+`as.atlassian.com:443`, `api.atlassian.com:443`, `api.statsig.com:443` and
+`mcp.atlassian.com:443`. The policy revision advanced to `rovodev-2026-12-09-v3`;
+its identity is
+`rovodev-2026-12-09-v3 df98abccc7f65cdea4cf318888e0edbf02751e5010f8519a7b79175a61da4904`.
+The one-host spike observation and the earlier three-host entry above remain
+historical records, not the shipped allowlist. A protected policy carried forward
+from the three-host release now fails validation before the application starts.
+
+Checks ran from the checkout root with `HULL_TEST_TMPDIR` pointed at private
+subdirectories of `.test-state`. Independent groups ran in parallel sub-agents:
+wrapper-owned suites and rendering, shared policy/TLS/reference checks, and
+static/validation checks.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest discover -s tests -p 'test_rovo_policy.py' -v` | passed (7 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_wrapper.py' -v` | 11 passed, 1 environment failure (details below) |
+| `python3 -B -m unittest discover -s tests -p 'test_alignment.py' -v` | passed (21 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_network_policy.py' -v` | passed (16 tests, 1 environment skip for native protected ancestors) |
+| `python3 -B -m unittest discover -s tests -p 'test_tls_client_hello.py' -v` | passed (11 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_tls_proxy.py' -v` | passed (12 tests, including the real OpenSSL retry binding case) |
+| `python3 -B -m unittest discover -s tests -p 'test_reference_copy.py' -v` | passed (5 tests, byte identity with `hull-ref-12`) |
+| `python3 -B -m py_compile tests/test_rovo_policy.py tests/test_wrapper.py` | passed |
+| `/bin/bash hull-opal.sh --hull-help` reports all four hosts | passed: `  rovodev-account: as.atlassian.com, api.atlassian.com, api.statsig.com, mcp.atlassian.com` |
+| `python3 -I ../hull-core/tools/render_docs.py --target . --templates ../hull-core --tag hull-ref-12 --check` | passed |
+| `bash -n hull-opal.sh agent/launcher.sh tools/spike-rovo-dev.sh` | passed |
+| `git diff --check` | passed |
+| `openspec validate allow-opal-atlassian-mcp-endpoint --strict` | passed; the change is valid |
+
+The wrapper-owned cases accept the four exact host and port pairs and reject the
+former three-host policy, an undeclared host and a non-443 port. The stale-policy
+fixture is applied through a policy-checking variant of the disposable synthetic
+installation's control helper, so the wrapper's real preflight gate is exercised
+before any application container is created.
+
+Unavailable in this session:
+
+- `tests/run-runtime.sh --qualification` and `./hull-opal.sh --hull-qualify` —
+  the only reachable engine is the remote TCP context `tcp://127.0.0.1:2375`
+  (`serviceIsRemote: true`), which the wrapper refuses; the shared platform gate
+  requires a verified same-host Unix rootless service. The local endpoint
+  `unix:///run/user/501/podman/podman.sock` does not exist and fails with
+  `dial unix ... socket: operation not permitted`; no other local Podman socket
+  is present. The installed release could therefore not be checked here for
+  selection of the bundled policy with the new identity or for a passing
+  credential-free qualification. No container, volume or listener was left
+  behind.
+- `test_wrapper.py::ProviderTests::test_account_profile_is_exact_and_carries_no_credentials`
+  fails with `PermissionError: [Errno 1] Operation not permitted` when the shared
+  synthetic control helper binds `/proc/self/fd/<fd>/proxy.sock`. It is the same
+  environment limitation recorded for the earlier changes in this checkout, not
+  a regression from the four-host policy; the other eleven wrapper cases pass.
+- Authenticated checks for `mcp.atlassian.com:443` remain separately authorized
+  operator verification.
+
+Qualification of the new policy identity and authenticated checks move to
+"Follow-up after closure" on a supported rootless Podman host.
+
 ## Runner modes unavailable in this session
 
 The following opt-in real-engine modes are present in the checkout but cannot
