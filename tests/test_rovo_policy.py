@@ -26,10 +26,12 @@ class RovoPolicyTests(unittest.TestCase):
             {'host': 'as.atlassian.com', 'port': 443},
             {'host': 'api.atlassian.com', 'port': 443},
             {'host': 'api.statsig.com', 'port': 443},
+            {'host': 'mcp.atlassian.com', 'port': 443},
         ])
         self.assertEqual(
             {(d['host'], d['port']) for d in profile['destinations']},
-            {('as.atlassian.com', 443), ('api.atlassian.com', 443), ('api.statsig.com', 443)})
+            {('as.atlassian.com', 443), ('api.atlassian.com', 443), ('api.statsig.com', 443),
+             ('mcp.atlassian.com', 443)})
         self.assertEqual(profile['authentication'], 'account')
         self.assertTrue(profile['disable_optional_traffic'])
         self.assertEqual(set(self.rules['methods']), {'account'})
@@ -54,9 +56,13 @@ class RovoPolicyTests(unittest.TestCase):
                 with self.assertRaisesRegex(policy.PolicyError, 'non-HTTPS port'):
                     self.validate(value)
 
-    def test_old_one_host_policy_is_rejected(self):
+    def test_old_three_host_policy_is_rejected(self):
         value = copy.deepcopy(self.value)
-        value['profiles']['rovodev-account']['destinations'] = [{'host': 'as.atlassian.com', 'port': 443}]
+        value['profiles']['rovodev-account']['destinations'] = [
+            {'host': 'as.atlassian.com', 'port': 443},
+            {'host': 'api.atlassian.com', 'port': 443},
+            {'host': 'api.statsig.com', 'port': 443},
+        ]
         with self.assertRaisesRegex(policy.PolicyError, 'required authentication hosts'):
             self.validate(value)
 

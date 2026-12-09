@@ -80,7 +80,8 @@ class WrapperTests(unittest.TestCase):
                                 text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('HULL_OPAL_AGENTS_DIR', result.stdout)
-        self.assertIn('rovodev-account: as.atlassian.com, api.atlassian.com, api.statsig.com', result.stdout)
+        self.assertIn('rovodev-account: as.atlassian.com, api.atlassian.com, api.statsig.com, '
+                      'mcp.atlassian.com', result.stdout)
         self.assertLess(result.stdout.index('HULL_OPAL_NETWORK'), result.stdout.index('HULL_OPAL_AGENTS_DIR'))
         self.assertNotIn('HULL_OPAL_YOLO', result.stdout)
         self.assertEqual(self.calls(), [])
@@ -192,17 +193,24 @@ class ProviderTests(WrapperTests):
         self.assertEqual(value['profiles']['rovodev-account']['destinations'],
                          [{'host': 'as.atlassian.com', 'port': 443},
                           {'host': 'api.atlassian.com', 'port': 443},
-                          {'host': 'api.statsig.com', 'port': 443}])
+                          {'host': 'api.statsig.com', 'port': 443},
+                          {'host': 'mcp.atlassian.com', 'port': 443}])
         self.assertTrue(value['profiles']['rovodev-account']['disable_optional_traffic'])
 
     def test_undeclared_destination_is_not_in_the_shipped_policy(self):
         value = json.loads((ROOT / 'agent/policies/default.json').read_text())
         hosts = {(d['host'], d['port']) for d in value['profiles']['rovodev-account']['destinations']}
-        self.assertEqual(hosts, {('as.atlassian.com', 443), ('api.atlassian.com', 443), ('api.statsig.com', 443)})
+        self.assertEqual(hosts, {('as.atlassian.com', 443), ('api.atlassian.com', 443),
+                                 ('api.statsig.com', 443), ('mcp.atlassian.com', 443)})
 
-    def test_old_one_host_policy_is_rejected_when_selected(self):
+    def test_old_three_host_policy_is_rejected_when_selected(self):
         value = json.loads(self.policy.read_text())
-        value['profiles']['rovodev-account']['destinations'] = [{'host': 'as.atlassian.com', 'port': 443}]
+        value['revision'] = 'rovodev-2026-12-09-v2'
+        value['profiles']['rovodev-account']['destinations'] = [
+            {'host': 'as.atlassian.com', 'port': 443},
+            {'host': 'api.atlassian.com', 'port': 443},
+            {'host': 'api.statsig.com', 'port': 443},
+        ]
         self.policy.write_text(json.dumps(value))
         # The shared synthetic control helper only records arguments. Install a
         # variant that applies the copied host-side validator to the selected

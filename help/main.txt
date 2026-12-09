@@ -72,7 +72,7 @@ Environment:
 
 Provider mode connects the harness to approved hosts for remote inference.
 Offline and mirror modes cannot reach a hosted model. Allowed hosts:
-  rovodev-account: as.atlassian.com, api.atlassian.com, api.statsig.com
+  rovodev-account: as.atlassian.com, api.atlassian.com, api.statsig.com, mcp.atlassian.com
 
 Restricted use needs a protected installation: new users first run
   bash ./hull-opal.sh --hull-setup
