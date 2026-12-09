@@ -32,7 +32,7 @@ hull-opal --hull-git-worktree --hull-shell
 
 ## State, Identity & Mounts
 
-- **Shared state (default):** `~/.rovodev` (override with `HULL_OPAL_CONFIG_DIR`) is mounted read/write at `/hull-home/.rovodev`. Additional shared directories: `~/.config/acli` (`/hull-home/.config/acli`) — required to be caller-owned and private (`0700`).
+- **Shared state (default):** `~/.rovodev` (override with `HULL_OPAL_CONFIG_DIR`) is mounted read/write at `/hull-home/.rovodev`. Additional shared directories: `~/.config/acli` (`/hull-home/.config/acli`), `~/.local/share/acli` (`/hull-home/.local/share/acli`) — required to be caller-owned and private (`0700`).
 - **Ephemeral home & tmpfs:** the rest of `/hull-home` is a 512 MiB ephemeral tmpfs; `/tmp` (512 MiB), `/run` (32 MiB), and `/var/tmp` (512 MiB) are bounded ephemeral tmpfs mounts. All four mounts use `nosuid,nodev,noexec`.
 - **No application approval bypass:** the shell profile has no approval-bypass variable.
 

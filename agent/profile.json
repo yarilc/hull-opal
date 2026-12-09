@@ -21,7 +21,7 @@
     "exec": "/usr/local/bin/acli",
     "config_dir_env": "HULL_OPAL_CONFIG_DIR",
     "config_home": ".rovodev",
-    "shared_dirs": [".config/acli"],
+    "shared_dirs": [".config/acli", ".local/share/acli"],
     "private_shared_dirs": true,
     "protected_env": ["ATLASSIAN_", "ACLI_"]
   },

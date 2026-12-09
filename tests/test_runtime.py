@@ -76,6 +76,33 @@ class RuntimeTests(unittest.TestCase):
         host_acli = self.home / '.config/acli'
         self.assertEqual((host_acli / '.runtime-sentinel').read_text(), sentinel)
 
+    def test_shared_acli_plugin_storage_is_writable_executable_and_persistent(self):
+        marker = secrets.token_hex(8)
+        script = (
+            'set -eu\n'
+            'test -x /hull-home/.local\n'
+            'test -x /hull-home/.local/share\n'
+            'test -d /hull-home/.local/share/acli\n'
+            'test -w /hull-home/.local/share/acli\n'
+            'for path in /tmp /hull-home; do\n'
+            '    options=$(findmnt --noheadings --output OPTIONS --target "$path")\n'
+            '    [[ ",$options," == *",noexec,"* ]]\n'
+            'done\n'
+            'plugin_options=$(findmnt --noheadings --output OPTIONS --target /hull-home/.local/share/acli)\n'
+            '[[ ",$plugin_options," != *",noexec,"* ]]\n'
+            f'printf %s {marker} > /hull-home/.local/share/acli/.runtime-plugin-sentinel\n'
+            'plugin_exec=/hull-home/.local/share/acli/.runtime-plugin-exec\n'
+            'printf "#!/bin/sh\\nprintf plugin-ok\\n" > "$plugin_exec"\n'
+            'chmod 700 "$plugin_exec"\n'
+            '[[ "$("$plugin_exec")" == plugin-ok ]]\n'
+            'rm -f "$plugin_exec"\n'
+        )
+        result = self.run_app('--hull-shell', '-c', script)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        host_plugin = self.home / '.local/share/acli'
+        self.assertEqual((host_plugin / '.runtime-plugin-sentinel').read_text(), marker)
+        self.assertFalse((host_plugin / '.runtime-plugin-exec').exists())
+
     def test_global_skills_are_read_only_only_on_exact_opt_in(self):
         (self.home / '.agents').mkdir()
         (self.home / '.agents/marker').write_text('readonly')

@@ -29,7 +29,7 @@ hull-opal --hull-toolchain restore [java21]       # rebuild missing toolchains f
 
 ## Standalone Toolchain Repositories
 
-Ready-to-use, versioned, dual-architecture (`x86_64` and `aarch64`) toolchain recipes, image build scripts, and companion dependency mirror profiles live in ten dedicated repositories:
+Ready-to-use, versioned, dual-architecture (`x86_64` and `aarch64`) toolchain recipes, image build scripts, and companion dependency mirror profiles live in eleven dedicated repositories:
 
 | Repository | Toolchains / images | Companion mirror profiles |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ Ready-to-use, versioned, dual-architecture (`x86_64` and `aarch64`) toolchain re
 | [`ubuntu-24.04-systemd-toolchain`](https://github.com/yarilc/ubuntu-24.04-systemd-toolchain) | Ubuntu 24.04 systemd target image | — |
 | [`docgen-toolchain`](https://github.com/yarilc/docgen-toolchain) | Document generation container image (`docgen`) | — |
 | [`openspec-toolchain`](https://github.com/yarilc/openspec-toolchain) | OpenSpec CLI (`openspec`) with its own pinned Node.js, outside `PATH`; a default toolchain with [state](#toolchain-state) for `.config/openspec` and `.local/share/openspec`, and `OPENSPEC_NO_UPDATE_CHECK=1`, `OPENSPEC_TELEMETRY=0`, `OPENSPEC_SKILLS_SCOPE=project` and `OPENSPEC_NO_COMPLETIONS=1`; skills go into the project because the session home does not persist. The kit builds the OpenSpec bundle locally. | — |
+| [`powershell-toolchain`](https://github.com/yarilc/powershell-toolchain) | PowerShell 7.6 LTS + `PSScriptAnalyzer` 1.24.0 container image (`powershell`) | — |
 
 ## Using Toolchains in a Session
 

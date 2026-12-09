@@ -8,13 +8,16 @@ containing spaces. `hull-opal auth login` runs `acli rovodev auth login`; the
 wrapper does not expose other ACLI application commands. `--hull-shell` starts
 Bash instead and never calls the command hook.
 
-The spike recorded two private native state paths: `.rovodev` (declared as the
-native configuration home, overridden by `HULL_OPAL_CONFIG_DIR`) and
-`.config/acli`, which contains ACLI configuration and `global_auth_config.yaml`.
-Both are caller-owned private directories under the home; neither is copied
-into the image. `HULL_OPAL_STATE_DIR` selects an isolated private home and
-conflicts with `HULL_OPAL_CONFIG_DIR`. Unsafe ownership or permissions stop the
-launch without automatic repair.
+The spike recorded three private native state paths: `.rovodev` (declared as
+the native configuration home, overridden by `HULL_OPAL_CONFIG_DIR`),
+`.config/acli`, which contains ACLI configuration and `global_auth_config.yaml`,
+and `.local/share/acli`, which holds the downloaded Rovo Dev plugin runtime
+(native binaries and Python shared libraries). All three are caller-owned
+private directories under the home; none is copied into the image. The plugin
+directory is mounted read/write without `noexec` so those binaries can execute,
+while `/tmp` and the ephemeral `/hull-home` tmpfs stay `noexec`. `HULL_OPAL_STATE_DIR`
+selects an isolated private home and conflicts with `HULL_OPAL_CONFIG_DIR`.
+Unsafe ownership or permissions stop the launch without automatic repair.
 
 ## Global skills
 

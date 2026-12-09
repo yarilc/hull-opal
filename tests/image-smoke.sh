@@ -24,6 +24,35 @@ mkdir -p "$HULL_OPAL_CONFIG_DIR"
 sentinel=/hull-home/.config/acli/.image-smoke-sentinel
 touch "$sentinel"
 rm -f "$sentinel"
+
+# The Rovo Dev plugin directory must be traversable and writable by the
+# non-root caller: a root-owned 0700 parent copied up from the image would make
+# the bind-mounted path unreachable. Direct image smoke runs use the ephemeral
+# home, so create the path here; wrapper shared-state sessions mount it from
+# the caller's private host state.
+mkdir -p /hull-home/.local/share/acli
+[[ -d /hull-home/.local/share/acli && -w /hull-home/.local/share/acli ]]
+plugin_sentinel=/hull-home/.local/share/acli/.image-smoke-plugin-sentinel
+touch "$plugin_sentinel"
+rm -f "$plugin_sentinel"
+
+# In shared-state sessions the plugin directory is a separate read/write bind
+# mount and must permit native plugin execution. The direct image smoke below
+# keeps /hull-home noexec, so check exec only when the path is its own mount.
+plugin_source=$(findmnt --noheadings --output SOURCE --target /hull-home/.local/share/acli)
+home_source=$(findmnt --noheadings --output SOURCE --target /hull-home)
+if [[ $plugin_source != "$home_source" ]]; then
+    plugin_options=$(findmnt --noheadings --output OPTIONS --target /hull-home/.local/share/acli)
+    [[ ",$plugin_options," != *",noexec,"* ]]
+    plugin_exec=/hull-home/.local/share/acli/.image-smoke-exec
+    printf '#!/bin/sh\nprintf exec-ok\n' > "$plugin_exec"
+    chmod 700 "$plugin_exec"
+    [[ "$("$plugin_exec")" == exec-ok ]]
+    rm -f "$plugin_exec"
+else
+    printf 'Plugin storage is on the ephemeral home; exec is checked in shared-state runtime tests.\n'
+fi
+
 # Build-time acli and npm steps must leave no root-owned state in the image.
 [[ ! -e /hull-home/.npm ]]
 
