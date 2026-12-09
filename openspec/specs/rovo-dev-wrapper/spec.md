@@ -41,13 +41,13 @@ The runtime image SHALL install an official ACLI binary matching the container a
 
 ### Requirement: Private Rovo Dev state
 
-The wrapper SHALL persist `.rovodev` configuration and logs and `.config/acli` authentication configuration in private caller-owned state by default. In shared-state mode, both `/hull-home/.rovodev` and `/hull-home/.config/acli` SHALL be traversable and writable by the non-root session caller. It SHALL support isolated state through `HULL_OPAL_STATE_DIR` and a shared configuration override through `HULL_OPAL_CONFIG_DIR`, without copying credentials into the image.
+The wrapper SHALL persist `.rovodev`, `.config/acli`, and `.local/share/acli` in private caller-owned state by default. In shared-state mode, all three paths below `/hull-home` SHALL be traversable and writable by the non-root caller, with `.local/share/acli` permitting native plugin execution. It SHALL support `HULL_OPAL_STATE_DIR` and `HULL_OPAL_CONFIG_DIR`, without copying credentials into the image.
 
 #### Scenario: Shared native state
 
 - **WHEN** no isolated state or configuration override is selected
-- **THEN** the wrapper mounts the validated host `.rovodev` directory at the Rovo Dev configuration path and the validated host `.config/acli` directory at `/hull-home/.config/acli` inside the session
-- **AND** the non-root caller can traverse `/hull-home/.config` and read and write inside both `/hull-home/.rovodev` and `/hull-home/.config/acli`
+- **THEN** the wrapper mounts the validated host `.rovodev`, `.config/acli`, and `.local/share/acli` directories at `/hull-home/.rovodev`, `/hull-home/.config/acli`, and `/hull-home/.local/share/acli` inside the session
+- **AND** the non-root caller can traverse intermediate parent directories and read and write inside all three paths, and execute downloaded plugin binaries from `/hull-home/.local/share/acli`
 
 #### Scenario: Isolated state
 
