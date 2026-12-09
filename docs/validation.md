@@ -166,6 +166,72 @@ Unavailable in this session:
   therefore added but could not be exercised against a real session here.
 - Windows PowerShell checks remain unavailable as recorded above.
 
+## Change: persist-acli-plugin-data (2026-12-09)
+
+`agent/profile.json` (`native.shared_dirs`) and `agent/launcher.sh`
+(`AGENT_SHARED_DIRS`) now declare `.local/share/acli` alongside `.config/acli`,
+keeping `private_shared_dirs: true` / `AGENT_PRIVATE_SHARED_DIRS=1` and
+`AGENT_EXEC_TMP=0`. The wrapper therefore mounts the caller-owned private
+plugin runtime read/write and exec-capable at `/hull-home/.local/share/acli`,
+while `/tmp` and the ephemeral `/hull-home` tmpfs stay `noexec`. Wrapper
+documentation and rendered family docs were updated, and regression checks
+were added to `tests/test_wrapper.py`, `tests/image-smoke.sh` and
+`tests/test_runtime.py`.
+
+Checks ran from the checkout root with `HULL_TEST_TMPDIR="$PWD/.test-state"`.
+Independent unit and static checks ran in parallel sub-agents:
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest discover -s tests -p 'test_wrapper.py' -v` | 10 passed, 1 environment failure (details below) |
+| `python3 -B -m unittest discover -s tests -p 'test_alignment.py' -v` | passed (21 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_agent_profile.py' -v` | passed (26 tests, 1 environment skip) |
+| `python3 -B -m unittest discover -s tests -p 'test_image_pins.py' -v` | passed (2 tests) |
+| `python3 -B -m unittest discover -s tests -p 'test_reference_copy.py' -v` | passed (5 tests) |
+| `python3 -I ../hull-core/tools/render_docs.py --target . --templates ../hull-core --tag hull-ref-12 --check` | passed |
+| `openspec validate persist-acli-plugin-data --strict` | passed; the change is valid |
+| `bash -n hull-opal.sh agent/launcher.sh tools/spike-rovo-dev.sh` | passed |
+| `bash -n tests/image-smoke.sh` | passed |
+| `python3 -B -m py_compile tests/test_runtime.py` | passed |
+| `git diff --check` | passed |
+
+Both new `test_wrapper.py` assertions pass: `--hull-help` creates no
+`.local/share/acli`, and the profile's shared-directory list is
+`['.config/acli', '.local/share/acli']`. The one `test_wrapper.py` failure is
+the same environment limitation recorded for the previous change in this
+checkout: `ProviderTests::test_account_profile_is_exact_and_carries_no_credentials`
+synthetic bind of `/proc/self/fd/<fd>/proxy.sock` raises `PermissionError:
+[Errno 1] Operation not permitted`. The `test_agent_profile.py` skip requires
+`HULL_TEST_STATE_ROOT` with native protected ancestors.
+
+Re-rendering with `hull-core/tools/render_docs.py` updated `docs/security.md`
+for the new shared directory and also picked up unrelated upstream template
+drift in `docs/toolchains.md` (the `powershell-toolchain` entry and "eleven"
+instead of "ten" repositories). No shared file was edited.
+
+Unavailable in this session:
+
+- `bash ../hull-core/tools/shellcheck.sh .` — no local `shellcheck` binary and
+  the pinned image cannot be pulled: `lookup registry-1.docker.io: Temporary
+  failure in name resolution` (exit 125).
+- `HULL_RUNTIME_TESTS=1 python3 -B -m unittest discover -s tests -p
+  'test_runtime.py' -v` — all seven cases, including the six that predate the
+  new plugin-storage case, stop with `hull-opal: remote TCP/SSH Podman contexts
+  are not supported; use a local Unix socket`. The new shared-state assertions
+  in `tests/image-smoke.sh` and `tests/test_runtime.py` were added but could
+  not be exercised against a real session here.
+- Re-running `tests/image-smoke.sh` in the built image — the only Podman
+  context is the TCP service the wrapper refuses, and no image is cached
+  locally.
+- Windows PowerShell 5.1 checks remain unavailable as recorded above
+  (AMD64-only pinned image under QEMU on this ARM64 host).
+- Authenticated plugin download, real account login and Rovo Dev requests are
+  separately authorized operator checks and never enter synthetic tests.
+
+The end-to-end check that the plugin runtime downloads once into
+`~/.local/share/acli` (or `<host_root>/shared/.local/share/acli` on Podman
+Machine hosts) and is reused across sessions moves to follow-up after closure.
+
 ## Runner modes unavailable in this session
 
 The following opt-in real-engine modes are present in the checkout but cannot

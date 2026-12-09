@@ -3,7 +3,8 @@
 Shared launcher behavior is tested by tests/test_launcher.py with fixture
 profiles. These cases exercise what only hull-opal's own profile and agent part
 show: the `acli rovodev` prefix, the account login arguments, the private
-`.rovodev`/`.config/acli` boundary and the read-only global-skills opt-in.
+`.rovodev`/`.config/acli`/`.local/share/acli` boundary and the read-only
+global-skills opt-in.
 """
 import json
 import os
@@ -94,6 +95,7 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(self.calls(), [])
         self.assertFalse((fresh_home / '.rovodev').exists())
         self.assertFalse((fresh_home / '.config/acli').exists())
+        self.assertFalse((fresh_home / '.local/share/acli').exists())
 
     def test_arguments_are_forwarded_after_the_protected_prefix(self):
         result = self.run_wrapper('-p', 'hello world', '')
@@ -127,7 +129,7 @@ class WrapperTests(unittest.TestCase):
     def test_shared_configuration_maps_the_discovered_acli_dir(self):
         profile = json.loads((ROOT / 'agent/profile.json').read_text())
         self.assertEqual(profile['native']['config_home'], '.rovodev')
-        self.assertEqual(profile['native']['shared_dirs'], ['.config/acli'])
+        self.assertEqual(profile['native']['shared_dirs'], ['.config/acli', '.local/share/acli'])
         self.assertTrue(profile['native']['private_shared_dirs'])
         self.assertNotIn('approval_bypass_env', profile['native'])
 

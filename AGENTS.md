@@ -29,10 +29,13 @@ contains Rovo-specific notes, the rendered family documents, the spike guide and
 ## Security & Configuration
 
 Never copy credentials into the image or mount the host Podman socket into a
-session. Keep `.rovodev` and `.config/acli` private and caller-owned; do not
-repair their permissions automatically. Global `~/.agents` is mounted only when
-`HULL_OPAL_AGENTS_DIR` is exactly `1`, and always read-only. Provider mode admits
-only `as.atlassian.com:443` and never falls back to unrestricted networking.
+session. Keep `.rovodev`, `.config/acli` and the Rovo Dev plugin runtime in
+`.local/share/acli` private and caller-owned; do not repair their permissions
+automatically. The plugin directory is a writable, exec-capable shared mount;
+`/tmp` and the ephemeral `/hull-home` tmpfs remain `noexec`. Global `~/.agents`
+is mounted only when `HULL_OPAL_AGENTS_DIR` is exactly `1`, and always read-only.
+Provider mode admits only `as.atlassian.com:443` and never falls back to
+unrestricted networking.
 A missing or dynamic destination stops the launch for an explicit policy
 decision. Authenticated checks belong to separately authorized operator
 verification and never enter synthetic tests.
