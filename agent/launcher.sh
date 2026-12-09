@@ -59,8 +59,3 @@ agent_mounts() {
 agent_command_args() {
     agent_mode_args=(rovodev)
 }
-
-agent_help() {
-    printf '  HULL_OPAL_AGENTS_DIR exactly 1 mounts ~/.agents read-only\n'
-    printf '                          (default: not mounted)\n'
-}

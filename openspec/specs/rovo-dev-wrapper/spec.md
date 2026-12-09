@@ -22,7 +22,7 @@ The wrapper SHALL invoke `acli rovodev` and forward user arguments in their orig
 
 ### Requirement: Reproducible native CLI installation
 
-The runtime image SHALL install an official ACLI binary matching the container architecture from a versioned source with a recorded cryptographic checksum. Builds SHALL NOT use floating `latest` inputs or execute a remote installer script. After build-time CLI verification and package installation steps complete, the image build SHALL leave `/hull-home` empty with mode `1777` so no root-owned configuration directories, caches, or logs remain in the image layer.
+The runtime image SHALL install an official ACLI binary matching the container architecture from a versioned source with a recorded cryptographic checksum. Builds SHALL NOT use floating `latest` inputs or execute a remote installer script. After build-time steps, `/hull-home` SHALL be empty with mode `1777`. The image SHALL NOT install OpenSpec; operators obtain it from the toolchain library. Image checks SHALL verify that `openspec` is absent rather than pin a version.
 
 #### Scenario: Supported Linux architecture
 
@@ -39,9 +39,19 @@ The runtime image SHALL install an official ACLI binary matching the container a
 - **WHEN** the runtime image finishes building after running build-time `acli` and package-installation commands as `root`
 - **THEN** `/hull-home` in the resulting image exists with mode `1777` and contains no residual files or root-owned subdirectories such as `.config` or `.npm`
 
+#### Scenario: No bundled OpenSpec CLI
+
+- **WHEN** the image smoke check runs in the built image
+- **THEN** `acli` is present and verified and `openspec` is not found on `PATH`
+
+#### Scenario: OpenSpec packaging is rejected by the pin checks
+
+- **WHEN** a recipe adds an OpenSpec npm package, an `OPENSPEC_VERSION` argument, or a floating `latest` input
+- **THEN** the credential-free image pin checks report a violation
+
 ### Requirement: Private Rovo Dev state
 
-The wrapper SHALL persist `.rovodev`, `.config/acli`, and `.local/share/acli` in private caller-owned state by default. In shared-state mode, all three paths below `/hull-home` SHALL be traversable and writable by the non-root caller, with `.local/share/acli` permitting native plugin execution. It SHALL support `HULL_OPAL_STATE_DIR` and `HULL_OPAL_CONFIG_DIR`, without copying credentials into the image.
+The wrapper SHALL persist `.rovodev`, `.config/acli`, and `.local/share/acli` in private caller-owned state by default. In shared-state mode these paths below `/hull-home` SHALL be traversable and writable by the non-root caller, with `.local/share/acli` permitting native plugin execution. `HULL_OPAL_STATE_DIR` and `HULL_OPAL_CONFIG_DIR` SHALL be supported without copying credentials into the image. Toolchain state SHALL NOT shadow these paths; a conflict SHALL stop the launch.
 
 #### Scenario: Shared native state
 
@@ -58,6 +68,11 @@ The wrapper SHALL persist `.rovodev`, `.config/acli`, and `.local/share/acli` in
 
 - **WHEN** selected state is not private, is not caller-owned, or escapes its permitted root
 - **THEN** the wrapper stops before starting the application and does not repair permissions automatically
+
+#### Scenario: Toolchain state does not shadow wrapper state
+
+- **WHEN** an operator adds a toolchain recipe whose declared state overlaps the wrapper's configuration directory or any of `.rovodev`, `.config/acli`, and `.local/share/acli`
+- **THEN** the recipe check or the launch-time conflict gate names the path and its owner and the session does not start with that state mount
 
 ### Requirement: Skills integration
 
@@ -136,3 +151,22 @@ The portable spike tool SHALL use a disposable home and avoid authentication by 
 
 - **WHEN** the operator explicitly selects authenticated probes
 - **THEN** the tool identifies the boundary before login and keeps credentials and sensitive payloads out of its report
+
+### Requirement: Static rendered management help
+
+Wrapper help SHALL come from static files: `help/main.txt` for `--hull-help` and `help/<topic>.txt` for the four management topics. Agent lines SHALL live verbatim in `agent/help.txt` (LF, ASCII), not in a launcher hook. Help SHALL NOT query Podman, the engine, the machine, the installation, or saved preferences, and SHALL NOT require credentials. A missing help file SHALL stop with an actionable error and a non-zero status.
+
+#### Scenario: Agent help is rendered verbatim
+
+- **WHEN** the operator runs `hull-opal.sh --hull-help`
+- **THEN** the output contains the two `agent/help.txt` lines about the exact `HULL_OPAL_AGENTS_DIR=1` opt-in and the default of not mounting `~/.agents`
+
+#### Scenario: Management topic help resolves locally
+
+- **WHEN** the operator runs `hull-opal.sh --hull-<topic> help` or `--hull-<topic> --help` for toolchain, mirror, acl or netlog
+- **THEN** the launcher prints the corresponding checked-in `help/<topic>.txt` and makes no Podman or state query
+
+#### Scenario: Missing help fails closed
+
+- **WHEN** a required help file is absent from the checkout or installed copy
+- **THEN** the launcher reports the missing path with reinstall or setup guidance and exits with status 1

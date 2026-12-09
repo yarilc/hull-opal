@@ -54,6 +54,10 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('shell-ok', result.stdout)
 
+    def test_openspec_is_not_bundled_in_the_image(self):
+        result = self.run_app('--hull-shell', '-c', '! command -v openspec')
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_both_state_modes(self):
         shared = self.run_app('--version')
         self.assertEqual(shared.returncode, 0, shared.stderr)

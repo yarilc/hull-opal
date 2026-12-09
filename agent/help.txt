@@ -1,0 +1,2 @@
+  HULL_OPAL_AGENTS_DIR exactly 1 mounts ~/.agents read-only
+                          (default: not mounted)

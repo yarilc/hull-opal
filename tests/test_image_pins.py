@@ -45,8 +45,10 @@ def violations(recipe, tested_cli):
         found.append('downloaded artifact is not verified')
     if re.search(r'curl[^\n]*\|\s*(?:ba)?sh', recipe):
         found.append('remote installer script is executed')
-    if 'OPENSPEC_VERSION' not in values or not VERSION.fullmatch(values['OPENSPEC_VERSION']):
-        found.append('OpenSpec is not pinned to an exact version')
+    # OpenSpec comes from the operator toolchain library, never from the image.
+    for name in ('OPENSPEC_VERSION', '@fission-ai/openspec'):
+        if name in recipe:
+            found.append('OpenSpec is bundled in the image: ' + name)
     return found
 
 
@@ -58,14 +60,18 @@ class ImagePinTests(unittest.TestCase):
     def test_shipped_recipe_is_pinned_and_matches_policy(self):
         self.assertEqual(violations(self.recipe, self.tested_cli), [])
         self.assertEqual(args(self.recipe)['ACLI_VERSION'], self.tested_cli.split()[0])
+        self.assertNotIn('npm install', self.recipe)
+        self.assertNotIn('openspec', self.recipe.lower())
 
     def test_floating_and_drifted_inputs_are_rejected(self):
         version = args(self.recipe)['ACLI_VERSION']
         cases = {
             'floating URL': self.recipe.replace(
                 'acli.atlassian.com/linux/$ACLI_VERSION', 'acli.atlassian.com/linux/latest'),
-            'latest package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
-                                                  '@fission-ai/openspec@latest'),
+            'bundled openspec': self.recipe.replace(
+                'WORKDIR /workspace',
+                'RUN npm install --global "@fission-ai/openspec@2.3.0"\nWORKDIR /workspace'),
+            'openspec version argument': 'ARG OPENSPEC_VERSION=2.3.0\n' + self.recipe,
             'version drift': self.recipe.replace(f'ARG ACLI_VERSION={version}',
                                                  'ARG ACLI_VERSION=9.9.9-stable'),
             'missing checksum': self.recipe.replace('ARG ACLI_SHA256_ARM64=', 'ARG UNUSED_ARM64='),

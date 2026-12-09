@@ -443,3 +443,37 @@ self-update is used.
 - Validate native Windows PowerShell 5.1 and Apple Silicon macOS.
 - With separate operator authorization, verify real account login and a minimal
   Rovo Dev request, and record the tested version and effective destinations.
+
+## Adoption of hull-ref-13 (2026-12-09)
+
+Copied from `hull-core` tag `hull-ref-13` (commit `48971b7`): `launcher/core.sh`, `launcher/macos/entry.py`, `launcher/windows/core.ps1`, `network/control.py`, `network/mirror.py`, `network/mirror_policy.py`, `network/proxy.py`, `network/qualification_records.py`, `network/session.py`, `setup/common.py`, `setup/launch.py`, `setup/mirrors.py`, `setup/toolchains.py`, `tests/fake_podman.py`, `tests/fixtures/agent/launcher.sh`, `tests/fixtures/agent/profile.json`, `tests/fixtures/shell-agent/launcher.sh`, `tests/fixtures/shell-agent/profile.json`, `tests/sandbox_profile.py`, `tests/test_alignment.py`, `tests/test_dependency_mirror.py`, `tests/test_launcher.py`, `tests/test_macos_launcher.py`, `tests/test_mirror_profiles.py`, `tests/test_network_policy.py`, `tests/test_release_packaging.py`, `tests/test_session.py`, `tests/test_setup.py`, `tests/test_tls_proxy.py`, `tests/test_toolchains.py`, `tests/windows/shim_tests.ps1`, `network/hull-fetch`, `setup/acl.py`, `setup/family-paths.json`, `setup/netlog.py`, `tests/fixtures/agent/help.txt`, `tests/fixtures/agent/help/acl.txt`, `tests/fixtures/agent/help/main.txt`, `tests/fixtures/agent/help/mirror.txt`, `tests/fixtures/agent/help/netlog.txt`, `tests/fixtures/agent/help/toolchain.txt`, `tests/fixtures/shell-agent/help.txt`, `tests/fixtures/shell-agent/help/acl.txt`, `tests/fixtures/shell-agent/help/main.txt`, `tests/fixtures/shell-agent/help/mirror.txt`, `tests/fixtures/shell-agent/help/netlog.txt`, `tests/fixtures/shell-agent/help/toolchain.txt`, `tests/test_acl.py`, `tests/test_netlog.py`. The `tests/test_reference_copy.py` manifest moved to the tag. Checklist map: `tools/test-areas.json` sha256 `1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4`. Local OpenSpec change `adopt-hull-ref-13` was validated strictly and archived as `openspec/changes/archive/2026-12-09-adopt-hull-ref-13`; its deltas synchronized `openspec/specs/rovo-dev-wrapper/spec.md`.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | 61 tests, OK, 1 skipped; includes the sibling-tag archive comparison and the byte-identity manifest |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | exit 0, no output |
+| `python3 -I ../hull-core/tools/render_docs.py --target . --tag hull-ref-13 --check` | exit 0 before an unrelated in-session planning change edited the rendered `docs/security.md`; see session note below |
+| `git diff --check` | exit 0, no whitespace errors |
+| `bash -n hull-opal.sh agent/launcher.sh tests/run-runtime.sh tests/image-smoke.sh tools/spike-rovo-dev.sh` | exit 0 |
+| `openspec validate --specs --strict` | 1 spec passed, 0 failed |
+| `openspec validate adopt-hull-ref-13 --strict` | valid, 0 warnings; archived as `2026-12-09-adopt-hull-ref-13` |
+| `python3 -B -m unittest tests.test_image_pins -v` | 2/2 passed; ACLI pin, digests and OpenSpec-absence mutation cases |
+| `python3 -B -m unittest tests.test_setup_wrapper -v` | 13/13 passed, serial run without parallel load |
+| `python3 -B -m unittest tests.test_wrapper -v` | 12 tests, 11 passed, 1 pre-existing environment failure: `test_account_profile_is_exact_and_carries_no_credentials` cannot bind an `AF_UNIX` socket on `/proc/self/fd`; the same test fails identically on unmodified `main` |
+| `python3 -B -m unittest tests.test_rovo_policy -v` | 7/7 passed; exact four-destination policy and no unrestricted fallback |
+| Credential-free contract selection (7 wrapper/policy cases plus `tests.test_rovo_policy`) | 14/14 passed: ACLI image state, private `.rovodev`/`.config/acli`/`.local/share/acli` state, read-only opt-in skills mount, `acli rovodev` dispatch and exact provider policy |
+| `python3 -B -m unittest tests.test_runtime -v` | 8 skipped by design: `HULL_RUNTIME_TESTS=1` needs a real engine and built image |
+| README contract links | 22/22 local links resolve, including every anchor heading |
+| Rendered management help vs launcher | 10/10 matches: `--hull-help` and `help/main.txt`, plus `help` and `--help` for toolchain, mirror, acl and netlog |
+| Seven-row parity table | 7/7 rows match `hull-core/docs/network-contract.md`; only the reference and Rovo Dev adoption cells are intentionally at `hull-ref-13` |
+| `bash tests/run-runtime.sh --setup-runtime` / `--qualification` / `--wrapper` / default / `--network` | all five exit 125: `unable to copy from source docker://localhost/hull-opal:latest ... pinging container registry localhost: Get "https://localhost/v2/": dial tcp [::1]:443: connect: connection refused`. The images `localhost/hull-opal:latest` and `localhost/hull-opal-guard-toolchain:development` are absent and `podman` cannot pull from `localhost`; not a change-caused failure |
+
+Reference evidence for the shared checks: the plan records the tag manifest at `48971b7ecd5998328dcd66708fbf36cf75eba4d7`, the seven-row parity checklist and the checklist map digest above; the unit triad also compares the shared files with `git archive hull-ref-13` from the sibling `hull-core`. The wrapper-owned `tests/test_reference_copy.py` learned the same `setup/family-paths.json` identifier-scan exemption that the reference's `tests/test_alignment.py` carries, because the new shared table must name every product. `tests/test_setup_wrapper.py` now asserts the expanded help group `Session options:` instead of the removed `Container options:`.
+
+Session note: while validation ran, a separate in-session change applied the stashed `enable-opal-yolo-mode` planning work into this checkout. It is user work and is excluded from this adoption commit. Its edit to the rendered `docs/security.md` makes a fresh `render_docs.py --check` report that file out of date; the adoption's own rendered files match. The `openspec/changes/enable-opal-yolo-mode/` directory and its tracked edits were left in place and unchanged.
+
+Follow-up after closure:
+
+- on WSL or the native Linux host, from hull-core: bash tools/adoption-run.sh /Volumes/SSD1/Workspace/sandboxes/hull-opal hull-ref-12 hull-ref-13: pending
+- copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist: pending
+- on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1: pending

@@ -2,14 +2,18 @@
 # Run through wrapper shell mode with synthetic state and the shipped image.
 set -Eeuo pipefail
 [[ $(id -u) != 0 ]]
-for tool in acli openspec bash git python3 curl jq tar file findmnt grep sed less nano; do
+for tool in acli bash git python3 curl jq tar file findmnt grep sed less nano; do
     command -v "$tool" >/dev/null
 done
+# OpenSpec comes from the operator toolchain library, not from the image.
+if command -v openspec >/dev/null; then
+    printf 'Unexpected tool in the image: openspec\n' >&2
+    exit 1
+fi
 acli --version
 acli --help >/dev/null
 # Rovo Dev help is available before authentication; other rovodev help is not.
 acli rovodev auth login --help >/dev/null
-openspec --version
 python3 --version
 nano --version >/dev/null
 [[ "$EDITOR" == nano && "$VISUAL" == nano ]]
