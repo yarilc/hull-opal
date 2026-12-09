@@ -17,7 +17,7 @@ AGENT_CONFIG_DIR_ENV=HULL_OPAL_CONFIG_DIR
 AGENT_CONFIG_HOME=.rovodev
 AGENT_SHARED_DIRS=(.config/acli .local/share/acli)
 AGENT_PRIVATE_SHARED_DIRS=1
-AGENT_APPROVAL_BYPASS_ENV=
+AGENT_APPROVAL_BYPASS_ENV=HULL_OPAL_YOLO
 AGENT_EXEC_TMP=0
 AGENT_INSTALL_FILES=()
 AGENT_CREDENTIALS=(rovodev-account=)
@@ -54,8 +54,28 @@ agent_mounts() {
     [[ -z $rovodev_agents_dir ]] || agent_mount_specs+=("ro:$rovodev_agents_dir:$home/.agents")
 }
 
+# Rovo Dev's --yolo belongs to `run`, not to the `rovodev` parent command. The
+# core places bypass arguments immediately after the command prefix, so the
+# approval hook selects the flag only for a bare session or an explicit leading
+# `run`; the command hook supplies that prefix and consumes the explicit `run`.
+rovodev_yolo_run=0
+
+agent_approval_bypass() {
+    if ((${#args[@]} == 0)) || [[ ${args[0]} == run ]]; then
+        rovodev_yolo_run=1
+        agent_bypass_args=(--yolo)
+    fi
+}
+
 # Every application invocation follows the protected acli rovodev prefix;
 # shell mode never calls this hook.
 agent_command_args() {
-    agent_mode_args=(rovodev)
+    local prefix=(rovodev)
+    if ((rovodev_yolo_run)); then
+        prefix+=(run)
+        if ((${#args[@]})) && [[ ${args[0]} == run ]]; then
+            args=("${args[@]:1}")
+        fi
+    fi
+    agent_mode_args=("${prefix[@]}")
 }

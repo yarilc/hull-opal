@@ -8,6 +8,13 @@ containing spaces. `hull-opal auth login` runs `acli rovodev auth login`; the
 wrapper does not expose other ACLI application commands. `--hull-shell` starts
 Bash instead and never calls the command hook.
 
+When the approval preference is enabled, a bare session or an explicit `run`
+becomes `acli rovodev run --yolo`. An explicit leading `run` is consumed so the
+native flag precedes the remaining arguments. Other native commands such as
+`auth login` and `config`, top-level help, shell mode and the qualification
+probe never receive the wrapper-injected flag. An operator can still pass
+`--yolo` or its alias `--disable-permission-checks` explicitly.
+
 The spike recorded three private native state paths: `.rovodev` (declared as
 the native configuration home, overridden by `HULL_OPAL_CONFIG_DIR`),
 `.config/acli`, which contains ACLI configuration and `global_auth_config.yaml`,
@@ -18,6 +25,28 @@ directory is mounted read/write without `noexec` so those binaries can execute,
 while `/tmp` and the ephemeral `/hull-home` tmpfs stay `noexec`. `HULL_OPAL_STATE_DIR`
 selects an isolated private home and conflicts with `HULL_OPAL_CONFIG_DIR`.
 Unsafe ownership or permissions stop the launch without automatic repair.
+
+## Approval preference
+
+The managed preference is `HULL_OPAL_YOLO`. Basic setup saves it as enabled;
+advanced setup offers the choice and can save either value. An existing saved
+`false` stays in effect until setup is rerun, while a caller-provided
+`HULL_OPAL_YOLO` always wins over the saved value. `1`, `true` and `yes` enable
+automatic insertion; `0`, `false`, `no` and an explicitly empty value disable it
+for that invocation. Values are matched case-insensitively and an unsupported
+value stops the launch before any engine query. `hull-opal run --yolo` requests
+the native flag directly even when the managed preference is off.
+
+Rovo Dev's `--yolo` skips confirmations for local file operations and Bash
+commands. It does not disable permissions for tools that access Atlassian data
+or user-configured MCP servers; those keep their configured permissions. Hull's
+network policy and container isolation are unchanged: the flag adds no
+capability, mount or destination, and shell and qualification launches keep the
+same outer restrictions. The operator's `acli rovodev run --help` identifies
+`--disable-permission-checks` as an alias of `--yolo`; see
+[Atlassian's Rovo Dev CLI guide](https://support.atlassian.com/rovo/docs/use-tools-in-rovo-dev-cli/#YOLO-mode).
+Version evidence and credential-free verification are recorded in
+[docs/validation.md](docs/validation.md).
 
 ## Global skills
 
@@ -70,9 +99,6 @@ Synthetic tests use a fake CLI and synthetic values only: they contain no
 authenticated evidence, no account tokens and no Rovo Dev request transcripts.
 A real account login and a minimal request are separately authorized operator
 checks, recorded as follow-up in `docs/validation.md`.
-
-There is no evidence-backed approval bypass in the pinned CLI, so `hull-opal`
-has no approval variable and never adds one to make a tool work.
 
 ## Image and updates
 

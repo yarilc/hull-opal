@@ -27,7 +27,7 @@ FAKE_PODMAN = FAKE_PODMAN_TEMPLATE.replace('@MAINTENANCE@', name('MAINTENANCE'))
 # The checkout's own setup modules run in a separate process: this test process
 # has already imported the shared modules of the fixture profile.
 HARNESS = r'''
-import importlib.util, json, sys
+import importlib.util, json, os, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 sys.path.insert(0, str(root / 'setup'))
@@ -56,6 +56,20 @@ elif request['op'] == 'basic':
         setup.smoke = fail_smoke
     setup.reverify_toolchains = lambda *args: None
     setup.main(advanced=False)
+elif request['op'] == 'questionnaire':
+    from unittest.mock import patch
+    installation = Path(request['installation'])
+    installation.mkdir(mode=0o700, parents=True, exist_ok=True)
+    answers = iter(request['answers'])
+    with patch.object(setup, 'SOURCE', installation), \
+            patch('builtins.input', side_effect=lambda prompt: next(answers)), \
+            patch('builtins.print'):
+        value, old = setup.questionnaire(advanced=request['advanced'])
+    print(json.dumps({'value': value, 'old': bool(old)}))
+elif request['op'] == 'environment':
+    from unittest.mock import patch
+    with patch.dict(os.environ, request.get('caller', {})):
+        print(json.dumps(common.runtime_environment(request['value'], Path(request['installation']))))
 else:
     value = request['value']
     install = Path(value['installation'])
@@ -201,10 +215,34 @@ class SetupWrapperTests(unittest.TestCase):
                     self.assertNotIn(prompt, output)
                 value = json.loads((installation / 'current/setup.json').read_text())
                 self.assertEqual((value['network'], value['auth']), ('provider', 'account'))
-                self.assertFalse(value['yolo'])
+                # Basic setup enables the managed Rovo Dev approval preference.
+                self.assertTrue(value['yolo'])
                 self.assertFalse(value['trust_ca'])
                 self.assertEqual((value['memory_limit'], value['cpu_limit'], value['pids_limit']),
                                  ('6g', '4', '1024'))
+
+    def test_advanced_questionnaire_saves_the_chosen_approval_preference(self):
+        installation = self.base / 'advanced-install'
+        prompts = self.answers()
+        index = [prompt for prompt, _ in prompts].index(
+            'Enable ' + PROFILE.display_name + ' permission bypass')
+        for choice in ('yes', 'no'):
+            with self.subTest(choice=choice):
+                answers = [answer for _, answer in prompts]
+                answers[index] = choice
+                result = self.harness(op='questionnaire', advanced=True,
+                                      installation=str(installation), answers=answers)
+                self.assertIs(result['value']['yolo'], choice == 'yes')
+
+    def test_saved_preference_loads_and_caller_environment_takes_precedence(self):
+        preference = PROFILE.approval_bypass_env
+        for saved, caller, expected in ((False, {}, '0'), (False, {preference: '1'}, '1'),
+                                        (True, {}, '1'), (True, {preference: '0'}, '0'),
+                                        (True, {preference: ''}, '')):
+            with self.subTest(saved=saved, caller=caller):
+                env = self.harness(op='environment', installation=self.value['installation'],
+                                   value=self.value | {'yolo': saved}, caller=caller)
+                self.assertEqual(env[preference], expected)
 
     def test_podman_setup_recovers_api_preferences_and_uses_host_ca_choice(self):
         installation = self.home / '.local/lib' / PROFILE.name

@@ -20,6 +20,7 @@
     "command": "acli",
     "exec": "/usr/local/bin/acli",
     "config_dir_env": "HULL_OPAL_CONFIG_DIR",
+    "approval_bypass_env": "HULL_OPAL_YOLO",
     "config_home": ".rovodev",
     "shared_dirs": [".config/acli", ".local/share/acli"],
     "private_shared_dirs": true,
