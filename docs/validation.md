@@ -1,0 +1,199 @@
+# Validation record
+
+## Environment used for this change
+
+- Date: 2026-12-09.
+- Host architecture: Linux `aarch64` (ARM64), rootless user `core`.
+- Podman: the session exposes a same-host remote API over `tcp://127.0.0.1:2375`.
+  The wrapper deliberately refuses TCP/SSH contexts, so wrapper-driven builds
+  and sessions are unavailable in this session. A local rootless service is also
+  unusable: without subuid ranges it falls back to a single mapping and then
+  fails to create `/libpod_rootless_lock_501` on the read-only root filesystem.
+- ShellCheck 0.11.0: pinned container image
+  `docker.io/koalaman/shellcheck@sha256:b9389b73c8f26f710a7171cb7d8848a34a9c1e07a7865e727c9ec4ce99f9a83f`.
+- Python 3.11.2, Bash 5, GNU coreutils, `curl`, `jq`, `git`.
+
+A check that this session cannot run is recorded here as unavailable, with its
+reason, and moves to follow-up. No unavailable check blocks closure.
+
+## Spike evidence
+
+The credential-free spike was run in this session with
+`bash tools/spike-rovo-dev.sh --report-dir <private> --observe-startup --timeout 15`.
+It observed `acli version 1.3.42-stable`, the `.config/acli` state files, no
+leftover processes or listeners from bounded startup, and exactly one CONNECT
+authority, `as.atlassian.com:443`. Results are recorded in the change's
+`design.md`. Authenticated login, authenticated destinations and Rovo Dev state
+were not probed; they remain separately authorized operator checks.
+
+## Runtime image
+
+Built directly with the available remote engine because the wrapper cannot use
+a TCP context in this session:
+
+```bash
+podman build --platform linux/arm64 -f Containerfile -t localhost/hull-opal:test .
+```
+
+Result: passed; image `0601bec17bc54d3afd91649eb95c8a116ca6a0dcfed86dff9c403a1869796e44`.
+The build selected the ARM64 artifact by `TARGETARCH`, verified its recorded
+SHA-256, installed it as `/usr/local/bin/acli`, and printed
+`acli version 1.3.42-stable` during the build.
+
+Image smoke checks ran in the built image with the shared isolation profile
+(read-only root, dropped capabilities, no-new-privileges, `noexec` `/tmp`,
+`/run`, `/var/tmp` and ephemeral home, non-root user):
+
+```bash
+podman run --rm --network=none --read-only --cap-drop=all \
+  --security-opt=no-new-privileges --user 1000:1000 \
+  --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,mode=1777 \
+  --tmpfs /run:rw,nosuid,nodev,noexec,size=32m \
+  --tmpfs /var/tmp:rw,nosuid,nodev,noexec,size=512m,mode=1777 \
+  --tmpfs /hull-home:rw,nosuid,nodev,noexec,size=512m,mode=1777 \
+  --env HOME=/hull-home --env HULL_OPAL_CONFIG_DIR=/hull-home/.rovodev \
+  --env EDITOR=nano --env VISUAL=nano \
+  --volume "$PWD/tests/image-smoke.sh:/smoke.sh:ro" \
+  --entrypoint bash localhost/hull-opal:test /smoke.sh
+```
+
+Result: passed. It verified native binary architecture (`aarch64`), static
+linkage (no extra runtime libraries), `acli --version`, root help, Rovo Dev
+login help, required tools, private configuration path, shared noexec temporary
+storage, and verified-HTTPS Debian sources. The AMD64 artifact checksum was
+recorded in the `Containerfile` but was not built in this ARM64-only session.
+
+Wrapper-driven `--hull-build`, shell-mode and restricted-mode runs are
+unavailable here for the Podman-context reason above.
+
+## Host test results (2026-12-09)
+
+All commands ran from the checkout root with `HULL_TEST_TMPDIR` pointed at the
+workspace-mounted `.test-state` directory. Independent checks ran in parallel
+runners: one for lint/documentation/validation, one for the unit suites. The
+ShellCheck, PowerShell and image checks shared the session's single remote
+Podman service; a failure in one would be rerun alone before being recorded.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest discover -s tests -p test_spike_rovo_dev.py` | passed (9 tests) |
+| `python3 -B -m unittest discover -s tests -p test_wrapper.py` | passed (11 tests) |
+| `python3 -B -m unittest discover -s tests -p test_agent_profile.py` | passed (26 tests, 1 environment skip) |
+| `python3 -B -m unittest discover -s tests -p test_alignment.py` | passed (21 tests) |
+| `python3 -B -m unittest discover -s tests -p test_reference_copy.py` | passed (5 tests, byte identity with `hull-ref-12`) |
+| `python3 -B -m unittest discover -s tests -p test_image_pins.py` | passed (2 tests) |
+| `python3 -B -m unittest discover -s tests -p test_rovo_policy.py` | passed (4 tests) |
+| `python3 -B -m unittest discover -s tests -p test_setup_wrapper.py` | passed (11 tests) |
+| `bash -n` on all `*.sh` files | passed |
+| ShellCheck 0.11.0 (`--severity=warning`) on all `*.sh` files | passed |
+| `python3 -I tools/render_docs.py --target . --templates ../hull-core --tag hull-ref-12 --check` | passed |
+| `openspec validate add-rovo-dev-wrapper --strict` | passed; the change is valid |
+| `git diff --check` | passed (the checkout files are untracked, so this only confirms no tracked whitespace errors) |
+| `bash /Volumes/SSD1/Workspace/sandboxes/hull-core/tools/powershell.sh .` | unavailable: the pinned PowerShell image is AMD64-only and QEMU aborts with `System.AccessViolationException` while importing PSScriptAnalyzer on this ARM64 host; no code failure |
+
+The checkout's own test modules (spike, wrapper, policy, image pins, setup
+wrapper, alignment/profile/reference checks, opt-in runtime modules) all pass
+when run individually: 96 tests, 0 failures, 0 errors, 8 skips (the runtime
+modules skip without `HULL_RUNTIME_TESTS=1`).
+
+A broad `unittest discover -p 'test_*.py'` also runs the reference fixture
+suites that use synthetic AMD64/SELinux/engine models. In this session it
+reported `Ran 740 tests`, with 46 failures and 13 errors using a workspace
+`HULL_TEST_TMPDIR`, and 42 failures and 8 errors after moving the temporary
+directory outside the wrapper root and supplying an ARM64 fixture platform.
+The remaining failures are environment-driven: the fake engine model expects
+AMD64 or delegated `pids` cgroup controls, SELinux labeling and `mkfifo` are
+unavailable on the read-only host paths, and several fixture images declare no
+verified ARM64 variant. None is in a `hull-opal`-owned module; they move to
+follow-up on a supported native Linux/WSL host instead of being recorded as
+wrapper regressions.
+
+Setup coverage proved the guided questionnaire records `network=provider`,
+`auth=account`, the `hull-opal auth login` next action (which resolves to
+`acli rovodev auth login`), private isolated state,
+the exact `rovodev-account` provider profile and no approval bypass.
+
+## Runner modes unavailable in this session
+
+The following opt-in real-engine modes are present in the checkout but cannot
+run here because the only Podman service is a TCP context that the wrapper
+refuses, and the local rootless service cannot create its lock file on the
+read-only root filesystem:
+
+- `bash tests/run-runtime.sh --wrapper`
+- `bash tests/run-runtime.sh --setup-runtime`
+- `bash tests/run-runtime.sh --qualification`
+- `bash tests/run-runtime.sh --network-feasibility`, `--network-policy`, `--network`
+- `HULL_RUNTIME_TESTS=1 python3 -m unittest discover -s tests -p test_runtime.py`
+- `HULL_RUNTIME_TESTS=1 python3 -m unittest discover -s tests -p test_network_runtime.py`
+
+They are recorded as unavailable, not failed, and move to follow-up on a
+supported native Linux/WSL host. No test-owned container, proxy or listener was
+left behind by the checks that did run; the direct image smoke run used
+`--rm` and the spike observer was stopped by its trap.
+
+### End-to-end status (task 5.2)
+
+The full end-to-end sequence — unauthenticated startup, stdin and argument
+forwarding, both state modes, global-skills opt-in, restricted denial, signals
+and owned cleanup through the wrapper — is unavailable in this session for the
+same Podman-context reason. The parts that were exercised here are:
+
+- unauthenticated CLI startup and argument/help behavior, directly in the built
+  image under the shared noexec/read-only profile (image smoke checks);
+- argument boundaries, login dispatch, state conflict, global-skills opt-in and
+  restricted provider arguments through the fake Podman engine in
+  `tests/test_wrapper.py`;
+- observer lifecycle and no leftover listeners in the spike tests.
+
+None of these is authenticated acceptance. Real account login and a minimal
+Rovo Dev request remain separately authorized operator checks, listed under
+"Follow-up after closure" in `tasks.md`. Follow-up on a supported engine must run
+`HULL_RUNTIME_TESTS=1` for `test_runtime.py` and `test_network_runtime.py`, then
+confirm `podman ps --all --quiet` is empty and no test proxy or listener remains.
+
+## Updating pinned image inputs
+
+The runtime image inputs change only through explicit maintenance:
+
+1. Re-run the credential-free spike
+   (`bash tools/spike-rovo-dev.sh --report-dir <private> --observe-startup`)
+   against the candidate ACLI version and record its results in the change's
+   `design.md`. A version whose help, state paths or destinations changed is a
+   policy review, not only a hash bump.
+2. Capture the versioned artifacts and their SHA-256 values:
+   ```bash
+   version=<new-version>
+   for arch in amd64 arm64; do
+       curl -fsSL -o "acli_${version}_linux_${arch}.tar.gz" \
+         "https://acli.atlassian.com/linux/${version}/acli_${version}_linux_${arch}.tar.gz"
+       sha256sum "acli_${version}_linux_${arch}.tar.gz"
+   done
+   ```
+   The floating `latest` URL may identify a version but must never enter the
+   `Containerfile`.
+3. Update `ACLI_VERSION`, `ACLI_SHA256_AMD64` and `ACLI_SHA256_ARM64` in the
+   `Containerfile`, and `tested.cli` (plus `revision` when hosts change) in
+   `agent/policies/default.json`, in the same change.
+4. Run `python3 -B -m unittest discover -s tests -p test_image_pins.py -v`.
+   The test rejects floating or drifting inputs, architecture/checksum
+   mismatch, missing digests and a remote installer.
+5. Rebuild with exact maintenance authorization on a supported engine, for
+   example `HULL_OPAL_NETWORK=unrestricted HULL_OPAL_MAINTENANCE=1
+   ./hull-opal.sh --hull-build`, where a same-host Unix context is available,
+   and run `tests/image-smoke.sh` in the new image.
+6. Repeat `--hull-setup` (or `--hull-qualify` for a manually prepared
+   installation), because the image identity changes.
+7. Add a dated entry here with the version, both digests and every result.
+
+Sessions never update image inputs: the image root is read-only and no CLI
+self-update is used.
+
+## Follow-up after closure
+
+- Run the host and runner checklist on native Linux/WSL with a same-host Unix
+  rootless engine, including wrapper-driven build, shell, setup, qualification
+  and network modes.
+- Validate native Windows PowerShell 5.1 and Apple Silicon macOS.
+- With separate operator authorization, verify real account login and a minimal
+  Rovo Dev request, and record the tested version and effective destinations.

@@ -1,0 +1,55 @@
+"""Rovo-specific policy checks: exact destinations, no wildcard or fallback."""
+import copy
+import json
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'network'))
+import agent_profile  # noqa: E402
+import policy  # noqa: E402
+
+
+class RovoPolicyTests(unittest.TestCase):
+    def setUp(self):
+        self.value = json.loads((ROOT / 'agent/policies/default.json').read_text())
+        self.rules = agent_profile.load(ROOT / agent_profile.PROFILE).policy_rules()
+
+    def validate(self, value):
+        policy.validate(value, self.rules)
+
+    def test_shipped_policy_is_exact_and_accepted(self):
+        self.validate(copy.deepcopy(self.value))
+        profile = self.value['profiles']['rovodev-account']
+        self.assertEqual(profile['destinations'], [{'host': 'as.atlassian.com', 'port': 443}])
+        self.assertEqual(profile['authentication'], 'account')
+        self.assertTrue(profile['disable_optional_traffic'])
+        self.assertEqual(set(self.rules['methods']), {'account'})
+
+    def test_undeclared_destination_requires_a_separate_profile(self):
+        value = copy.deepcopy(self.value)
+        value['profiles']['rovodev-account']['destinations'].append({'host': 'example.test', 'port': 443})
+        with self.assertRaisesRegex(policy.PolicyError, 'exact base profile'):
+            self.validate(value)
+
+    def test_wildcard_or_ip_destination_is_rejected(self):
+        for host in ('*.atlassian.com', '10.0.0.1'):
+            with self.subTest(host=host):
+                value = copy.deepcopy(self.value)
+                value['profiles']['rovodev-account']['destinations'] = [{'host': host, 'port': 443}]
+                with self.assertRaises(policy.PolicyError):
+                    self.validate(value)
+
+    def test_no_unrestricted_fallback_profile(self):
+        value = copy.deepcopy(self.value)
+        value['profiles']['unrestricted'] = {
+            'authentication': 'custom', 'disable_optional_traffic': False,
+            'destinations': [{'host': 'example.test', 'port': 443}]}
+        with self.assertRaises(policy.PolicyError):
+            self.validate(value)
+        self.assertNotIn('network-unrestricted', json.dumps(self.value))
+
+
+if __name__ == '__main__':
+    unittest.main()

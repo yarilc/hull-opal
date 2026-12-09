@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "name": "hull-opal",
+  "display_name": "Rovo Dev",
+  "wrapper": "hull-opal.sh",
+  "env_prefix": "HULL_OPAL",
+  "label_namespace": "io.hull-opal",
+  "identifiers": ["hull-opal", "hull_opal", "rovodev", "rovo-dev", "atlassian"],
+  "harness": {"name": "Rovo Dev CLI", "vendor": "Atlassian"},
+  "images": {
+    "agent": "localhost/hull-opal",
+    "proxy": "localhost/hull-opal-egress",
+    "toolchain": "localhost/hull-opal-guard-toolchain"
+  },
+  "install": {
+    "state_name": "hull-opal-egress"
+  },
+  "native": {
+    "home": "/hull-home",
+    "command": "acli",
+    "exec": "/usr/local/bin/acli",
+    "config_dir_env": "HULL_OPAL_CONFIG_DIR",
+    "config_home": ".rovodev",
+    "shared_dirs": [".config/acli"],
+    "private_shared_dirs": true,
+    "protected_env": ["ATLASSIAN_", "ACLI_"]
+  },
+  "auth": {
+    "account": {
+      "description": "reuses Rovo Dev account login through ACLI",
+      "policy_profile": "rovodev-account",
+      "hosts": ["as.atlassian.com"],
+      "login_args": ["auth", "login"]
+    }
+  }
+}
