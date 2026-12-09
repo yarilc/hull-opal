@@ -8,7 +8,6 @@ ARG TARGETARCH
 ARG ACLI_VERSION=1.3.42-stable
 ARG ACLI_SHA256_AMD64=140d0a3a688cec7e1aa209a3592b129669ce983109da063c3539b4a930021967
 ARG ACLI_SHA256_ARM64=5342418e889b5f90f7d6f7c66ecb8049f3d2429eaddbf0913cb78682139010b7
-ARG OPENSPEC_VERSION=2.3.0
 
 ENV DEBIAN_FRONTEND=noninteractive \
     HULL_OPAL_CONFIG_DIR=/hull-home/.rovodev \
@@ -81,10 +80,6 @@ RUN set -eu; \
     /usr/local/bin/acli --help > /dev/null; \
     /usr/local/bin/acli rovodev auth login --help > /dev/null; \
     rm -rf /hull-home && mkdir -m 1777 /hull-home
-
-RUN npm install --global --omit=dev --ignore-scripts "@fission-ai/openspec@${OPENSPEC_VERSION}" \
-    && rm -rf /hull-home \
-    && mkdir -m 1777 /hull-home
 
 WORKDIR /workspace
 COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/

@@ -17,7 +17,7 @@ opt-in. `agent/policies/default.json` is the exact static network policy.
 `Containerfile` pins the architecture-specific ACLI artifact and its checksum.
 
 `network/`, `setup/`, `launcher/` and the shared tests are copied unchanged from
-`hull-core` at tag `hull-ref-12`. Never edit them here. `tests/test_reference_copy.py`
+`hull-core` at tag `hull-ref-13`. Never edit them here. `tests/test_reference_copy.py`
 holds the byte-identity manifest and `tests/test_alignment.py` checks that shared
 files contain no wrapper identifiers and that the thin entry, profile, agent part,
 help and image agree.
