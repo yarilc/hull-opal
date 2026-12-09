@@ -63,6 +63,19 @@ class RuntimeTests(unittest.TestCase):
                                 HULL_OPAL_CONFIG_DIR=str(self.home / '.rovodev'))
         self.assertNotEqual(conflict.returncode, 0)
 
+    def test_shared_acli_config_is_writable_and_image_home_is_clean(self):
+        sentinel = secrets.token_hex(8)
+        result = self.run_app('--hull-shell', '-c',
+                              'set -eu\n'
+                              'test -x /hull-home/.config\n'
+                              'test -d /hull-home/.config/acli\n'
+                              'test -w /hull-home/.config/acli\n'
+                              f'printf %s {sentinel} > /hull-home/.config/acli/.runtime-sentinel\n'
+                              'test ! -e /hull-home/.npm\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        host_acli = self.home / '.config/acli'
+        self.assertEqual((host_acli / '.runtime-sentinel').read_text(), sentinel)
+
     def test_global_skills_are_read_only_only_on_exact_opt_in(self):
         (self.home / '.agents').mkdir()
         (self.home / '.agents/marker').write_text('readonly')
