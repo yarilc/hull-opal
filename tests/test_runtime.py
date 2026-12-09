@@ -1,0 +1,84 @@
+"""Opt-in real-engine checks for hull-opal with disposable synthetic state.
+
+Set HULL_RUNTIME_TESTS=1 on a supported Linux/WSL host with a same-host Unix
+rootless Podman service and a built image. These cases never use credentials or
+issue a model request; they exercise only the unauthenticated wrapper contract.
+"""
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+WRAPPER = ROOT / 'hull-opal.sh'
+IMAGE = os.environ.get('HULL_OPAL_IMAGE', 'localhost/hull-opal:latest')
+ENABLED = os.environ.get('HULL_RUNTIME_TESTS') == '1'
+
+
+@unittest.skipUnless(ENABLED, 'set HULL_RUNTIME_TESTS=1 to use a real rootless engine')
+class RuntimeTests(unittest.TestCase):
+    def setUp(self):
+        parent = Path(os.environ.get('HULL_TEST_STATE_ROOT', ROOT / '.test-state'))
+        parent.mkdir(parents=True, exist_ok=True)
+        self.base = Path(tempfile.mkdtemp(prefix='opal-runtime-', dir=parent))
+        self.addCleanup(shutil.rmtree, self.base)
+        self.project = self.base / f'project {secrets.token_hex(3)}'
+        self.project.mkdir()
+        self.home = self.base / 'home'
+        self.home.mkdir(mode=0o700)
+        self.state = self.base / 'state'
+        self.state.mkdir(mode=0o700)
+        self.env = os.environ | {
+            'HOME': str(self.home),
+            'HULL_OPAL_NETWORK': 'unrestricted',
+            'HULL_OPAL_IMAGE': IMAGE,
+            'HULL_OPAL_TOOLCHAINS': '0',
+        }
+
+    def run_app(self, *args, **env):
+        return subprocess.run([str(WRAPPER), *args], cwd=self.project, env=self.env | env,
+                              input='stdin payload\n', text=True, capture_output=True, timeout=120)
+
+    def test_unauthenticated_version_and_argument_boundaries(self):
+        result = self.run_app('--version')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('1.3.42', result.stdout)
+        result = self.run_app('--help', 'argument with spaces')
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_shell_mode_is_independent_of_the_application(self):
+        result = self.run_app('--hull-shell', '-c', 'printf shell-ok')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('shell-ok', result.stdout)
+
+    def test_both_state_modes(self):
+        shared = self.run_app('--version')
+        self.assertEqual(shared.returncode, 0, shared.stderr)
+        isolated = self.run_app('--version', HULL_OPAL_STATE_DIR=str(self.state))
+        self.assertEqual(isolated.returncode, 0, isolated.stderr)
+        conflict = self.run_app('--version', HULL_OPAL_STATE_DIR=str(self.state),
+                                HULL_OPAL_CONFIG_DIR=str(self.home / '.rovodev'))
+        self.assertNotEqual(conflict.returncode, 0)
+
+    def test_global_skills_are_read_only_only_on_exact_opt_in(self):
+        (self.home / '.agents').mkdir()
+        (self.home / '.agents/marker').write_text('readonly')
+        result = self.run_app('--hull-shell', '-c', 'test ! -e "$HOME/.agents"')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_app('--hull-shell', '-c',
+                              'test "$(cat "$HOME/.agents/marker")" = readonly\n'
+                              '! touch "$HOME/.agents/write"', HULL_OPAL_AGENTS_DIR='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_owned_cleanup_leaves_no_session(self):
+        listing = subprocess.run(['podman', 'ps', '--all', '--quiet'], env=self.env,
+                                 capture_output=True, text=True, timeout=60)
+        self.assertEqual(listing.returncode, 0, listing.stderr)
+        self.assertEqual(listing.stdout.strip(), '')
+
+
+if __name__ == '__main__':
+    unittest.main()

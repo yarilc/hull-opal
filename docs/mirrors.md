@@ -1,0 +1,100 @@
+<!-- Generated from hull-core docs/templates/mirrors.md.tmpl. Put wrapper-specific notes in agent/readme-notes.md. -->
+# Dependency Mirrors & Host CA Trust
+
+## Dependency Mirror (`mirror` & `provider` Modes)
+
+In `mirror` mode (and alongside provider access in `provider` mode on agent wrappers), `hull-opal` exposes a read-only dependency mirror at `http://127.0.0.1:18081/mirror/`. The trusted egress service performs verified HTTPS reads (`GET`/`HEAD` only, stripping client credentials) to operator-approved upstream origins while keeping client checksum and signature checks intact. `offline` mode starts without this endpoint.
+
+### Managing mirror profiles
+
+Profiles are stored privately in `${XDG_DATA_HOME:-~/.local/share}/hull-mirrors` on native Linux, or on the host in `${HOME}/.config/hull/shared/mirrors/` (`~/.config/hull/shared/mirrors/` on macOS, `%USERPROFILE%\.config\hull\shared\mirrors\` on Windows) when running through the macOS or Windows Podman Machine entry so installed profiles survive machine recreation across all wrappers. Manage them on the host with `--hull-mirror`:
+
+```bash
+hull-opal --hull-mirror add ~/mirrors/npm.json   # validate and install a profile file
+hull-opal --hull-mirror list                     # list installed profiles
+hull-opal --hull-mirror verify [npm]             # probe upstreams live (Python 3.9+)
+hull-opal --hull-mirror remove npm               # remove a profile
+```
+
+- **File paths only:** `add` takes a profile JSON file path outside writable workspaces, worktree parents, and state directories (Windows drive paths `C:\...` are translated on Windows). Reviewed companion profiles for `npm`, `pypi`, `maven-central`, `crates-io`, `go`, `rocky9`, and `al2023` live in the standalone toolchain repositories (see [docs/toolchains.md](toolchains.md#standalone-toolchain-repositories)).
+- **Live checks:** `verify` probes each configured upstream index (and Go `sumdb` `latest` tree head when declared) using the mirror's outbound address and TLS policy, reporting failures clearly on Python 3.9+.
+
+### Selecting profiles per session
+
+At launch, the launcher snapshots the active profiles (changes during a running session do not affect it):
+1. Installed profiles with `"default": true`.
+2. Installed profiles requested by a workspace `.hull-mirrors.json` file (`{"profiles": ["npm", "pypi"]}`); uninstalled names warn and are skipped, while malformed files fail startup.
+3. Installed profiles named in `registries` of eligible default toolchains (uninstalled ones are silently skipped).
+
+### Supported ecosystems & client settings
+
+| Ecosystem | Automatic session configuration | Notes |
+| --- | --- | --- |
+| RPM / DNF | Local `baseurl` routes (Rocky Linux 9, split-CDN AL2023) | Retains `gpgcheck=1` and metadata signature verification; reach from nested containers via `--network=host` |
+| Maven | `MAVEN_ARGS` / `/opt/hull-egress/client/maven-settings.xml` | Mirrors plugins, artifacts, and checksums |
+| PyPI | `PIP_INDEX_URL` | Supports split `artifact_bases` and preserves hashes |
+| npm | `npm_config_registry` | Preserves integrity; disables automatic audit `POST` requests |
+| Cargo | `cargo --config /opt/hull-egress/client/cargo.toml` | Sparse index with local crate downloads |
+| Go | `GOPROXY` (and `GOSUMDB`) | Enforces segment-bounded `module_prefixes` and optional separate `sumdb` origin (`https://sum.golang.org/`) |
+
+For the full profile JSON schema (including LAN `addresses` scopes, split `artifact_bases`, and Go `sumdb`), see [docs/setup.md](setup.md#dependency-mirror-profiles) and [docs/network-contract.md](network-contract.md).
+
+## Project Egress ACLs (`mirror` & `provider` Modes)
+
+Project ACLs grant a session read-only access to exact web locations, such as the raw files of one GitHub repository, without opening the network. Each ACL names an exact HTTPS host, an optional port and a path prefix; sessions read through it with bodyless `GET`/`HEAD` requests only.
+
+### Managing project ACLs
+
+Run `--hull-acl` on the host, as the first argument, from the project directory:
+
+```bash
+hull-opal --hull-acl add github.com/<owner>/<repo>           # GitHub preset: raw files and archives
+hull-opal --hull-acl add https://docs.example.org/v2/        # one HTTPS host and path prefix
+hull-opal --hull-acl list                                    # ACLs of this project, plus orphaned files
+hull-opal --hull-acl remove <id>                             # remove one ACL by the ID list prints
+```
+
+- **Storage:** one private file per project in `${XDG_DATA_HOME:-~/.local/share}/hull-acl` on native Linux, or in `${HOME}/.config/hull/shared/acl/` through the macOS and Windows entries. Files are keyed by the SHA-256 of the canonical project path and are never read from the workspace, so a session cannot widen the ACLs of a later launch. A linked Git worktree uses the ACLs of its main repository. The store must belong to you, deny group/other access and contain no symbolic links; unsafe paths are reported and never repaired.
+- **Rules:** `https://<host>[:<port>]/<prefix>` with an exact DNS host and a normalized prefix that ends at a path segment (`/v2` and `/v2/` both grant `/v2/...`, never `/v2-beta/`). Wildcards, IP literals, plain HTTP, credentials, query strings, fragments, `.`/`..` segments and unsafe percent-encoding are refused. A project holds at most 64 ACLs.
+- **GitHub preset:** `github.com/<owner>/<repo>` grants exactly `https://raw.githubusercontent.com/<owner>/<repo>/`, `https://github.com/<owner>/<repo>/archive/` and `https://codeload.github.com/<owner>/<repo>/`. No other GitHub page, API, release asset or write operation is granted. `add` prints the routes before storing the rule.
+- **Activation:** ACLs are active only in `mirror` mode and, on agent wrappers, next to provider access in `provider` mode. Each launch snapshots them and lists them after the mirror profiles; a change applies to the next launch. An `offline` launch prints how many ACLs are inactive and opens no channel.
+- **Moved projects:** ACLs stay with the old path; `list` reports such files as orphaned and never moves them.
+
+### Reading through an ACL in a session
+
+```bash
+hull-fetch https://raw.githubusercontent.com/<owner>/<repo>/main/README.md
+hull-fetch https://github.com/<owner>/<repo>/archive/refs/heads/main.tar.gz --output main.tar.gz
+```
+
+`hull-fetch <https-url> [curl options]` rewrites an approved URL to the local route `http://127.0.0.1:18081/acl/<host>/<path>` and reads it with `curl`. The trusted egress service checks every request again, uses the same verified HTTPS, trusted DNS, address validation, header filtering and credential stripping as the dependency mirror, follows redirects only to another active ACL route without a query string, and caches nothing. A URL outside every ACL fails with guidance to run `--hull-acl add` on the host. Tools that open HTTPS themselves, such as plain `curl https://...` or an agent's web-fetch tool, stay denied.
+
+**Disclosure:** an approved host sees the paths a session reads and their timing, and can return any content. A request path can itself carry data to that host, so grant only hosts and prefixes you would let the session talk to.
+
+## Session Traffic Log
+
+In `mirror` and `provider` modes the trusted egress service records every mirror, ACL and provider request or tunnel of the session in a log the session cannot write. Each record holds the time, kind (`mirror`, `acl` or `connect`), profile or ACL ID, method, host, port, outcome, status, bytes in each direction, duration and a fixed reason code. Paths appear only for allowed mirror and ACL reads, after normalization; headers, credentials, cookies, query strings, bodies and rejected input never do. A session log stops at 5 MiB with a truncation marker. At shutdown the launcher keeps the log of each project privately in the egress runtime directory (`netlog/`), the 10 most recent sessions per project.
+
+```bash
+hull-opal --hull-netlog                  # the running session of this project, else the latest retained log
+hull-opal --hull-netlog --follow         # stream new records until the session ends or Ctrl-C
+hull-opal --hull-netlog --session 2      # the second most recent retained log
+hull-opal --hull-netlog --json           # raw JSON records
+```
+
+`offline` and `unrestricted` sessions have no trusted proxy and produce no traffic log.
+
+## Trusting a Host CA
+
+Host CA trust is **disabled by default**. On corporate networks that inspect TLS with a custom CA, enable it in `--hull-setup` or for one launch:
+
+```bash
+HULL_OPAL_TRUST_HOST_CA=1 hull-opal
+HULL_OPAL_TRUST_HOST_CA=1 HULL_OPAL_CA_BUNDLE=/path/to/ca.pem hull-opal
+```
+
+- `HULL_OPAL_TRUST_HOST_CA` accepts `1`, `true`, or `yes` to enable; `0`, `false`, `no`, or empty to disable (other values stop launch).
+- When `HULL_OPAL_CA_BUNDLE` is unset, the wrapper selects the first existing system bundle among `/etc/ssl/certs/ca-certificates.crt` (Debian/Ubuntu) and `/etc/pki/tls/certs/ca-bundle.crt` (Fedora/RHEL) and stops if missing.
+- **How it is mounted:** a private `0400` copy of the bundle is staged inside the session directory, removed on shutdown, and mounted read-only at `/hull-home/ca/bundle.pem` with `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, and `NODE_EXTRA_CA_CERTS` pointing to it. The image's base certificates stay intact and the host bundle file is never modified or relabeled.
+- **Image builds & toolchains:** with host CA trust enabled, `--hull-build`, setup guard-toolchain builds, and `--hull-toolchain add` verify HTTPS downloads against the bundle (builds receive it only as a non-persisted `build-ca` secret, never baked into images).
+- **Windows & macOS:** opt into host CA import when `--hull-setup` (or Windows `--hull-install`) prepares the dedicated `hull` Podman Machine — setup configures `--import-native-ca` (Podman 6.0+) before starting the machine and selects the imported guest bundle automatically (see [docs/windows.md](windows.md#trusting-a-host-ca-on-windows) and [docs/macos.md](macos.md)).
