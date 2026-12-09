@@ -22,7 +22,14 @@ class RovoPolicyTests(unittest.TestCase):
     def test_shipped_policy_is_exact_and_accepted(self):
         self.validate(copy.deepcopy(self.value))
         profile = self.value['profiles']['rovodev-account']
-        self.assertEqual(profile['destinations'], [{'host': 'as.atlassian.com', 'port': 443}])
+        self.assertEqual(profile['destinations'], [
+            {'host': 'as.atlassian.com', 'port': 443},
+            {'host': 'api.atlassian.com', 'port': 443},
+            {'host': 'api.statsig.com', 'port': 443},
+        ])
+        self.assertEqual(
+            {(d['host'], d['port']) for d in profile['destinations']},
+            {('as.atlassian.com', 443), ('api.atlassian.com', 443), ('api.statsig.com', 443)})
         self.assertEqual(profile['authentication'], 'account')
         self.assertTrue(profile['disable_optional_traffic'])
         self.assertEqual(set(self.rules['methods']), {'account'})
@@ -31,6 +38,26 @@ class RovoPolicyTests(unittest.TestCase):
         value = copy.deepcopy(self.value)
         value['profiles']['rovodev-account']['destinations'].append({'host': 'example.test', 'port': 443})
         with self.assertRaisesRegex(policy.PolicyError, 'exact base profile'):
+            self.validate(value)
+
+    def test_undeclared_host_replacing_a_required_host_is_rejected(self):
+        value = copy.deepcopy(self.value)
+        value['profiles']['rovodev-account']['destinations'][1] = {'host': 'example.test', 'port': 443}
+        with self.assertRaises(policy.PolicyError):
+            self.validate(value)
+
+    def test_different_port_is_rejected(self):
+        for port in (80, 8443):
+            with self.subTest(port=port):
+                value = copy.deepcopy(self.value)
+                value['profiles']['rovodev-account']['destinations'][1]['port'] = port
+                with self.assertRaisesRegex(policy.PolicyError, 'non-HTTPS port'):
+                    self.validate(value)
+
+    def test_old_one_host_policy_is_rejected(self):
+        value = copy.deepcopy(self.value)
+        value['profiles']['rovodev-account']['destinations'] = [{'host': 'as.atlassian.com', 'port': 443}]
+        with self.assertRaisesRegex(policy.PolicyError, 'required authentication hosts'):
             self.validate(value)
 
     def test_wildcard_or_ip_destination_is_rejected(self):

@@ -80,7 +80,7 @@ class WrapperTests(unittest.TestCase):
                                 text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('HULL_OPAL_AGENTS_DIR', result.stdout)
-        self.assertIn('rovodev-account: as.atlassian.com', result.stdout)
+        self.assertIn('rovodev-account: as.atlassian.com, api.atlassian.com, api.statsig.com', result.stdout)
         self.assertLess(result.stdout.index('HULL_OPAL_NETWORK'), result.stdout.index('HULL_OPAL_AGENTS_DIR'))
         self.assertNotIn('HULL_OPAL_YOLO', result.stdout)
         self.assertEqual(self.calls(), [])
@@ -190,13 +190,41 @@ class ProviderTests(WrapperTests):
         self.assertIn('network profile=rovodev-account', result.stderr)
         value = json.loads(self.policy.read_text())
         self.assertEqual(value['profiles']['rovodev-account']['destinations'],
-                         [{'host': 'as.atlassian.com', 'port': 443}])
+                         [{'host': 'as.atlassian.com', 'port': 443},
+                          {'host': 'api.atlassian.com', 'port': 443},
+                          {'host': 'api.statsig.com', 'port': 443}])
         self.assertTrue(value['profiles']['rovodev-account']['disable_optional_traffic'])
 
     def test_undeclared_destination_is_not_in_the_shipped_policy(self):
         value = json.loads((ROOT / 'agent/policies/default.json').read_text())
         hosts = {(d['host'], d['port']) for d in value['profiles']['rovodev-account']['destinations']}
-        self.assertEqual(hosts, {('as.atlassian.com', 443)})
+        self.assertEqual(hosts, {('as.atlassian.com', 443), ('api.atlassian.com', 443), ('api.statsig.com', 443)})
+
+    def test_old_one_host_policy_is_rejected_when_selected(self):
+        value = json.loads(self.policy.read_text())
+        value['profiles']['rovodev-account']['destinations'] = [{'host': 'as.atlassian.com', 'port': 443}]
+        self.policy.write_text(json.dumps(value))
+        # The shared synthetic control helper only records arguments. Install a
+        # variant that applies the copied host-side validator to the selected
+        # policy, so this checks the wrapper's real preflight gate.
+        (self.wrapper.parent / 'network/control.py').write_text('''import pathlib,sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import agent_profile, policy
+args=sys.argv[1:]
+if '--policy' in args:
+    try:
+        profile=agent_profile.load()
+        policy.load(args[args.index('--policy')+1], profile.policy_rules())
+    except policy.PolicyError as error:
+        print(agent_profile.message_prefix()+'network policy preflight failed: '+str(error), file=sys.stderr)
+        sys.exit(1)
+print('fixture-policy')
+''')
+        result = self.run_provider('rovodev-account')
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('network policy preflight failed', result.stderr)
+        self.assertIn('required authentication hosts', result.stderr)
+        self.assertFalse([c for c in self.calls() if c[0] == 'create'])
 
     # The unrestricted cases of the parent run once, there.
     test_help_documents_provider_hosts_and_skills_opt_in = None

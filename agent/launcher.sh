@@ -21,7 +21,7 @@ AGENT_APPROVAL_BYPASS_ENV=
 AGENT_EXEC_TMP=0
 AGENT_INSTALL_FILES=()
 AGENT_CREDENTIALS=(rovodev-account=)
-AGENT_POLICY_HOSTS=("rovodev-account=as.atlassian.com")
+AGENT_POLICY_HOSTS=("rovodev-account=as.atlassian.com api.atlassian.com api.statsig.com")
 AGENT_SESSION_ENV=()
 AGENT_RESTRICTED_ENV=()
 # No evidence-backed optional-traffic switches: provider traffic is denied by

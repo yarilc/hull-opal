@@ -11,7 +11,7 @@ session lifecycle.
 
 `agent/profile.json` is the single source of Rovo-specific values: wrapper and
 variable names, images, labels, state paths, the native `acli` command, the
-account login arguments and the exact provider host. `agent/launcher.sh` mirrors
+account login arguments and the exact provider hosts. `agent/launcher.sh` mirrors
 it and adds the `acli rovodev` command prefix and the read-only global-skills
 opt-in. `agent/policies/default.json` is the exact static network policy.
 `Containerfile` pins the architecture-specific ACLI artifact and its checksum.
@@ -34,8 +34,8 @@ session. Keep `.rovodev`, `.config/acli` and the Rovo Dev plugin runtime in
 automatically. The plugin directory is a writable, exec-capable shared mount;
 `/tmp` and the ephemeral `/hull-home` tmpfs remain `noexec`. Global `~/.agents`
 is mounted only when `HULL_OPAL_AGENTS_DIR` is exactly `1`, and always read-only.
-Provider mode admits only `as.atlassian.com:443` and never falls back to
-unrestricted networking.
+Provider mode admits exactly `as.atlassian.com:443`, `api.atlassian.com:443`
+and `api.statsig.com:443` and never falls back to unrestricted networking.
 A missing or dynamic destination stops the launch for an explicit policy
 decision. Authenticated checks belong to separately authorized operator
 verification and never enter synthetic tests.
