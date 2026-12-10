@@ -23,20 +23,6 @@ sys.path.insert(0, str(ROOT / 'tests'))
 from test_launcher import build_inputs_hash, synthetic_install  # noqa: E402
 
 
-def proxy_socket_supported():
-    """The synthetic egress proxy needs a Unix socket bound through /proc/self/fd."""
-    try:
-        descriptor = os.open('.', os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            with socket.socket(socket.AF_UNIX) as sock:
-                sock.bind(f'/proc/self/fd/{descriptor}/probe.sock')
-        finally:
-            os.close(descriptor)
-    except OSError:
-        return False
-    return True
-
-
 class WrapperTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='opal-wrapper-', dir=os.environ.get('HULL_TEST_TMPDIR'))
@@ -249,8 +235,10 @@ class ProviderTests(WrapperTests):
         self.runtime = self.base / 'runtime'
         self.runtime.mkdir(mode=0o700)
 
-    def run_provider(self, profile, *args, **env):
-        arguments = args or ('-p', 'test')
+    def run_provider(self, profile, *args, bare=False, **env):
+        # A bare session is the case that admits `run --yolo`; the default
+        # arguments keep the other provider cases on a normal prompt session.
+        arguments = () if bare else (args or ('-p', 'test'))
         return self.run_wrapper(*arguments, wrapper=self.wrapper, HULL_OPAL_NETWORK='provider',
                                 HULL_OPAL_NETWORK_PROFILE=profile,
                                 HULL_OPAL_NETWORK_POLICY=str(self.policy),
@@ -259,10 +247,26 @@ class ProviderTests(WrapperTests):
                                 FAKE_NETWORK='1', FAKE_INFO='true linux true',
                                 FAKE_PLATFORM=json.dumps({
                                     'kernel': '6.6.87.2-microsoft-standard-WSL2',
-                                    'arch': 'aarch64',
+                                    'arch': os.uname().machine,
                                     'security': {'seccompEnabled': True, 'selinuxEnabled': False,
                                                  'apparmorEnabled': False}}),
                                 CONTAINER_HOST='unix:///run/service.sock', **env)
+
+    def require_proxy_socket(self):
+        """Skip this case unless it can bind a fresh socket inside its own test storage."""
+        directory = Path(tempfile.mkdtemp(prefix='proxy-probe-', dir=self.base))
+        try:
+            descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                with socket.socket(socket.AF_UNIX) as sock:
+                    sock.bind(f'/proc/self/fd/{descriptor}/probe.sock')
+            finally:
+                os.close(descriptor)
+        except OSError as error:
+            self.skipTest('synthetic egress readiness needs a Unix socket bind unavailable in this session: '
+                          + str(error))
+        finally:
+            shutil.rmtree(directory)
 
     def test_account_profile_is_exact_and_carries_no_credentials(self):
         result = self.run_provider('rovodev-account', HULL_OPAL_ENV_VARS='ATLASSIAN_API_TOKEN')
@@ -315,9 +319,9 @@ print('fixture-policy')
         self.assertIn('required authentication hosts', result.stderr)
         self.assertFalse([c for c in self.calls() if c[0] == 'create'])
 
-    @unittest.skipUnless(proxy_socket_supported(), 'synthetic egress readiness needs a Unix socket bind unavailable in this session')
     def test_provider_yolo_flag_follows_the_run_subcommand(self):
-        result = self.run_provider('rovodev-account', HULL_OPAL_YOLO='yes')
+        self.require_proxy_socket()
+        result = self.run_provider('rovodev-account', bare=True, HULL_OPAL_YOLO='yes')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.agent_create()[-3:], ['rovodev', 'run', '--yolo'])
         self.log.unlink(missing_ok=True)
@@ -325,8 +329,8 @@ print('fixture-policy')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.agent_create()[-4:], ['rovodev', 'run', '--yolo', 'review'])
 
-    @unittest.skipUnless(proxy_socket_supported(), 'synthetic egress readiness needs a Unix socket bind unavailable in this session')
     def test_provider_yolo_does_not_change_hardening_or_policy(self):
+        self.require_proxy_socket()
         constructions = []
         for value in ('0', '1'):
             with self.subTest(value=value):

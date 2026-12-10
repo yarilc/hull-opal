@@ -1,5 +1,53 @@
 # Validation record
 
+## Host unit test fixture corrections (2026-12-10)
+
+Change `fix-opal-slate-host-unit-tests` corrected two wrapper-owned test
+fixtures after `hull-ref-14`: the synthetic `FAKE_PLATFORM.arch` now follows
+`os.uname().machine`, so a provider session admits the native architecture
+instead of a fixed `aarch64`, and each provider YOLO case probes Unix socket
+support inside its own test after setup. Each probe binds through
+`/proc/self/fd` in a unique temporary directory under the fixture's test
+storage and removes that directory after closing the socket and descriptor.
+No shared file, provider policy, credential fixture or launcher behavior
+changed. The first YOLO case also now requests a bare session explicitly:
+its `-p test` default did not match the asserted `rovodev run --yolo` form,
+a mismatch that the hosted architecture gate and the local socket restriction
+had both masked. The bare-session assertion itself is unchanged.
+
+Commands ran from the checkout root with `HULL_TEST_TMPDIR` pointed at a
+private directory on the workspace mount:
+
+| Environment | Command | Result |
+| --- | --- | --- |
+| Session host: Linux `aarch64`, Python 3.11.2, remote TCP Podman context only, `AF_UNIX` bind through `/proc/self/fd` denied | `python3 -B -m unittest discover -s tests -p test_wrapper.py -v` | 21 tests: account case failed with `PermissionError: [Errno 1] Operation not permitted` on the synthetic bind; both YOLO cases skipped by the in-test probe. Environment limit, not a regression. |
+| Disposable `localhost/al2023-systemd:1.0.0` container on the same `aarch64` engine, `--network=none`, private workspace mount, Python 3.9.25, Unix socket binds succeed | `python3 -B -m unittest discover -s tests -p test_wrapper.py -v`, run 1 and run 2 from the same directory | Both runs 21/21 OK. `test_account_profile_is_exact_and_carries_no_credentials` passed with the existing credential-free fixture; `test_provider_yolo_flag_follows_the_run_subcommand` and `test_provider_yolo_does_not_change_hardening_or_policy` both executed and passed in both runs. No `probe.sock` or `proxy.sock` remained in the checkout. |
+
+The container is Linux `aarch64`, so it supplies socket-capable evidence but
+not an x64 architecture measurement. The fix is architecture-independent: the
+fixture reports the architecture of the host that runs it.
+
+Pending evidence, kept separate from the results above:
+
+- rerun the module twice on a native socket-capable x64 Linux host to confirm
+  the same account and both YOLO outcomes at `x86_64`;
+- the `verify` job for the candidate commit, once publication makes that commit
+  available on GitHub: confirm both provider YOLO cases are exercised and that
+  the release packaging dry-run passes.
+
+Integration checks in this checkout: `git diff --check` exited 0, and
+`python3 -B -m unittest discover -s tests -p test_reference_copy.py -v` passed
+5/5, including `test_sibling_checkout_at_the_reference_tag_matches`, which
+compared the shared files with the sibling `hull-core` tree. The manifest still
+selects `hull-ref-14` at `c0888449eae94fa1eeb156a25b47fef3805bf1b2`; no shared
+file was edited.
+
+Hosted verification is pending: no candidate commit has been published yet
+(the fixes are uncommitted on the `hull-ref-14` baseline), and no GitHub CLI is
+available in this session. The `verify` job links and outcomes for the exact
+candidate commits will be added here once publication makes those runs
+available.
+
 ## Adoption of `hull-ref-14`: 2026-12-10
 
 Copied from `hull-core` tag `hull-ref-14` (commit `c088844`): `.github/workflows/ci.yml`.
