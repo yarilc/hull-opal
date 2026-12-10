@@ -1,5 +1,34 @@
 # Validation record
 
+## Fix Opal release packaging (2026-12-10)
+
+Change `fix-opal-release-packaging` added the root `CHANGELOG.md` for the
+`v1.0.0` release: English, UTF-8, LF endings, Keep a Changelog format, a
+nonempty `## [1.0.0]` section describing the shipped Opal features, and no
+release date yet (it is unknown). Commands ran from the checkout at `49062b3`
+with `VERSION` `1.0.0`.
+
+| Check | Result |
+| --- | --- |
+| `python3 -I -B .github/scripts/package_release.py --check-tag v1.0.0` | exit 0, printed `hull-opal v1.0.0`. |
+| `python3 -I -B .github/scripts/package_release.py --extract-notes 1.0.0` | exit 0; output contains the intended `### Added` and `### Changed` Opal notes plus the `### Pinned runtime components` section (base image and `ACLI_VERSION=1.3.42-stable`). |
+| Release packaging dry-run reproducing `.github/workflows/ci.yml`: `export SOURCE_DATE_EPOCH; SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)` (`1796897372`), then `python3 -I -B .github/scripts/package_release.py --output-dir <private directory>` | exit 0; packaged `hull-opal-v1.0.0.tar.gz` and `hull-opal-v1.0.0.zip` under `.test-state/opal-release-dryrun-TQHSGF`. |
+| `(cd <output directory> && sha256sum -c SHA256SUMS)` | Both archives `OK`: tarball `72c644e7c292357906fa4d10b97e297390d1c29e68d2be6f0d789d0669ae2204`, zip `a869228ce1647ab9b031c5c58af7cd14c8d69e4528f227c716d3a6d6b664e335`. |
+| Archive content | Both archives contain `hull-opal-v1.0.0/CHANGELOG.md`; its bytes match the root file (SHA-256 `4cea73bcf964c3282093fe94a4f9b0e3975464ca5dbfd931e956317861d99b40`). |
+| `HULL_TEST_TMPDIR=<private directory> python3 -B -m unittest tests.test_release_packaging -v` | 3/3 passed: deterministic LF-clean filtered archives, note extraction with pinned components, and CLI rejection of mismatches, CRLF and a missing changelog. |
+| `git diff --check` | exit 0, no whitespace errors. |
+
+Unavailable in this session, kept as follow-up:
+
+- The GitHub-hosted `verify` job and the real `Release packaging dry-run`
+  step on GitHub Actions for the candidate commit: no candidate commit has been
+  published and no GitHub CLI is available here. After publication, confirm
+  that the step passes for the exact release-candidate commit before pushing
+  `v1.0.0` (see the workflow follow-up in the change's `tasks.md`).
+- A private temporary directory under `/tmp/opencode` was not writable
+  (root-owned in this session), so the dry-run used the private workspace
+  directory `.test-state/` recommended by the repository guidelines.
+
 ## Host unit test fixture corrections (2026-12-10)
 
 Change `fix-opal-slate-host-unit-tests` corrected two wrapper-owned test
