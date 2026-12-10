@@ -46,7 +46,7 @@ same outer restrictions. The operator's `acli rovodev run --help` identifies
 `--disable-permission-checks` as an alias of `--yolo`; see
 [Atlassian's Rovo Dev CLI guide](https://support.atlassian.com/rovo/docs/use-tools-in-rovo-dev-cli/#YOLO-mode).
 Version evidence and credential-free verification are recorded in
-[docs/validation.md](docs/validation.md).
+[docs/validation.md](validation.md).
 
 ## Global skills
 
@@ -63,7 +63,7 @@ Provider mode admits exactly four HTTPS destinations from the shipped
 `rovodev-account` profile: `as.atlassian.com:443`, `api.atlassian.com:443`,
 `api.statsig.com:443` and `mcp.atlassian.com:443`. The original credential-free
 spike observed only `as.atlassian.com:443`; that one-host result stays as a
-historical observation in [docs/validation.md](docs/validation.md). The next two
+historical observation in [docs/validation.md](validation.md). The next two
 destinations came from the earlier requested policy decision: the workspace copy
 of Atlassian's cloud allowlisting guidance lists both names in broader product
 contexts, while their runtime use by the pinned Rovo Dev CLI remains separately
@@ -106,5 +106,5 @@ The image installs a versioned AMD64 or ARM64 ACLI artifact from
 `acli.atlassian.com` and verifies its recorded SHA-256 before installation. The
 floating `latest` URL is used only by the diagnostic spike, never by the image.
 An update repeats the spike, refreshes the policy's tested version and host
-evidence, and records new checksums. See [docs/validation.md](docs/validation.md)
+evidence, and records new checksums. See [docs/validation.md](validation.md)
 for the maintenance procedure.
