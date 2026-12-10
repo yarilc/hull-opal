@@ -18,6 +18,13 @@ with `VERSION` `1.0.0`.
 | `HULL_TEST_TMPDIR=<private directory> python3 -B -m unittest tests.test_release_packaging -v` | 3/3 passed: deterministic LF-clean filtered archives, note extraction with pinned components, and CLI rejection of mismatches, CRLF and a missing changelog. |
 | `git diff --check` | exit 0, no whitespace errors. |
 
+After correcting the changelog to identify `provider` as the default network
+mode, the local dry-run and tagged packaging on the working tree at `69d2ce2`
+used `SOURCE_DATE_EPOCH=1796901343` and produced matching `SHA256SUMS`. Both
+archive formats contained the corrected changelog byte for byte. Tag validation
+and release-note extraction passed, and all eight packaging and reference-copy
+unit tests passed.
+
 Unavailable in this session, kept as follow-up:
 
 - The GitHub-hosted `verify` job and the real `Release packaging dry-run`
