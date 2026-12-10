@@ -35,6 +35,11 @@ Rovo Dev CLI (`acli rovodev`).
   each archive and pins links to repository-only documents to their source
   revisions.
 
+### Changed
+
+- Update the shared runtime base to Node.js 22.24.0, which includes security fixes.
+  Rebuild the runtime image under maintenance to use the updated base.
+
 ## [1.0.0]
 
 Unpublished preparation baseline for the first public release.
