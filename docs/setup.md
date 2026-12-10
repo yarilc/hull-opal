@@ -1,6 +1,7 @@
 # Interactive sandbox setup
 
-The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
+The durable contracts are [Rovo Dev setup](../openspec/specs/rovo-dev-wrapper/spec.md)
+and the shared [container setup](https://github.com/yarilc/hull-core/blob/c16ab0d4b013739314ed63e83b72dedc8f7f7211/openspec/specs/container-setup/spec.md).
 The shared `setup/` components are copied unchanged from `hull-core` at the
 reference tag recorded in [the network contract](network-contract.md). Rovo Dev
 values come from `agent/profile.json`; harness-specific detail stays in
@@ -66,3 +67,10 @@ After setup, `hull-opal --hull-version` confirms the installed product and
 `hull-opal --hull-help` lists all options and environment variables. See
 [the validation record](validation.md) for the checks available in the working
 session and the remaining host and real-account follow-up.
+
+## Dependency mirror profiles
+
+Opal uses the shared mirror profile format in `mirror` and `provider` modes.
+See [Managing mirror profiles](mirrors.md#managing-mirror-profiles) for
+registration and verification, and the [reference profile schema](https://github.com/yarilc/hull-core/blob/c16ab0d4b013739314ed63e83b72dedc8f7f7211/docs/setup.md#dependency-mirror-profiles)
+for the supported fields and examples.
