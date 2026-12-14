@@ -1,5 +1,38 @@
 # Validation record
 
+## Adoption of `hull-ref-16`: 2026-12-14
+
+**Adopted.** `hull-core` tag `hull-ref-16`, commit `86ad198e8a977bd05f23b7e760fb37a5a2cbcad1`, from `hull-ref-15`. The copied files are `.github/scripts/package_release.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `setup/setup.py`, `tests/test_release_packaging.py`, `tests/test_setup.py`. The `tests/test_reference_copy.py` manifest moved to the tag.
+
+**Evidence.** The [reference validation](https://github.com/yarilc/hull-core/blob/86ad198e8a977bd05f23b7e760fb37a5a2cbcad1/docs/validation.md#release-hull-ref-16-2026-12-14) holds the results of the shared tests that use the fixture profiles. The adoption checklist used map SHA-256 `0ef556f5255e45fa60e794d8efad6eff0e90dae73c8b413eccfaff527ed5096e`.
+
+**Guide edit.** `docs/setup.md` gains a "Setup images" section that starts with "Wrappers share images.". It explains the shared proxy, engine and toolchain images, the record by ID, and why `podman ps` can show another wrapper's tag. It gives the removal rule in one sentence and links to the reference's "Managed installation and launch" section at the tagged commit, which holds the read-only listing commands. The plan's `migration:` line for `docs/setup.md` is gone.
+
+**OpenSpec.** No capability of this wrapper applies: the reference changes touch `container-setup` and `shared-launcher`, which this wrapper does not have. No OpenSpec change was needed.
+
+**Session.** Linux `aarch64`, Python 3.11.2, workspace-mounted test storage. Two Haiku sub-agents ran prepared scripts, and each report was checked against its log:
+
+- one ran the unit triad, `legacy-names.py`, the render check and `git diff --check`;
+- the other ran the runner modes and the PowerShell check serially, on the shared session engine.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 61 tests, one skipped. The skipped test is `test_protected_path_and_writable_overlap`, which needs `HULL_TEST_STATE_ROOT`. The sibling check at `hull-ref-16` passed. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable (exit `125`) because `localhost/hull-opal:latest` is absent and the localhost registry refused the connection. |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable (exit `125`) because `localhost/hull-opal:latest` is absent and the localhost registry refused the connection. |
+| Reference renderer, `--check --target ../hull-opal --tag hull-ref-16` | Passed. |
+| `git diff --check` | Passed. |
+| `bash ../hull-core/tools/powershell.sh .` | Passed. PSScriptAnalyzer 1.25.0, from the registered `powershell` toolchain image, reported nothing, and the 78 shim cases passed. |
+| CI-equivalent packaging dry-run at the adoption commit `0fa52e44907e9f3dd45a56dc9827ad73590e8401` | Passed. Both archives were built with `--source-repository yarilc/hull-opal` and `--source-revision` set to the adoption commit, and `sha256sum -c SHA256SUMS` passed. `--verify-archives` found 88 files in identical trees with a complete manifest, and `--hull-version` and `--hull-help` passed. |
+
+Follow-up after closure:
+
+- On WSL or the native Linux host, from hull-core: `bash tools/adoption-run.sh /Volumes/SSD1/Workspace/sandboxes/hull-opal hull-ref-15 hull-ref-16` (pending).
+- After setup runs again from this checkout (pending):
+  - check that the recorded proxy and toolchain images carry the new release's `setup-<release>` tag;
+  - check that the guide's listing prints no tag that a `setup.json` names or records.
+
 ## Node.js 22.24.0 runtime base (2026-12-10)
 
 The root `Containerfile` pins the multi-platform index `sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070`. The Docker Registry configs for `linux/amd64` and `linux/arm64` both report Node.js 22.24.0.

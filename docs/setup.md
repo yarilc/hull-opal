@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contracts are [Rovo Dev setup](../openspec/specs/rovo-dev-wrapper/spec.md)
-and the shared [container setup](https://github.com/yarilc/hull-core/blob/c16ab0d4b013739314ed63e83b72dedc8f7f7211/openspec/specs/container-setup/spec.md).
+and the shared [container setup](https://github.com/yarilc/hull-core/blob/86ad198e8a977bd05f23b7e760fb37a5a2cbcad1/openspec/specs/container-setup/spec.md).
 The shared `setup/` components are copied unchanged from `hull-core` at the
 reference tag recorded in [the network contract](network-contract.md). Rovo Dev
 values come from `agent/profile.json`; harness-specific detail stays in
@@ -61,6 +61,23 @@ it cannot conflict with Rovo Dev's reserved paths. A wrapper still on an older
 reference tag refuses schema 3 recipes; adopt this release in every wrapper
 before recreating a machine with a schema 3 snapshot.
 
+## Setup images
+
+Wrappers share images. The proxy, engine and toolchain images are built from
+inputs that are identical in every wrapper, so one image can carry the
+`setup-*` tags of several wrappers and releases. Setup records these images by
+immutable ID, so a launch always uses the image its release recorded, and
+`podman ps` can list the egress and engine containers of an Opal session under
+another wrapper's tag. Setup removes the tags of a candidate it does not
+activate, but never removes the tags of older releases or killed runs. Remove a
+`setup-*` tag by hand only when no `setup.json` of any wrapper on the same
+Podman engine names it or records its image ID, with `podman untag`; never use
+`podman image rm --force`, which deletes the image for every wrapper that
+records it. The reference's
+[managed installation guide](https://github.com/yarilc/hull-core/blob/86ad198e8a977bd05f23b7e760fb37a5a2cbcad1/docs/setup.md#managed-installation-and-launch)
+shows how to read each container's image ID and gives the read-only commands
+that list the removable tags.
+
 ## Verification
 
 After setup, `hull-opal --hull-version` confirms the installed product and
@@ -72,5 +89,5 @@ session and the remaining host and real-account follow-up.
 
 Opal uses the shared mirror profile format in `mirror` and `provider` modes.
 See [Managing mirror profiles](mirrors.md#managing-mirror-profiles) for
-registration and verification, and the [reference profile schema](https://github.com/yarilc/hull-core/blob/c16ab0d4b013739314ed63e83b72dedc8f7f7211/docs/setup.md#dependency-mirror-profiles)
+registration and verification, and the [reference profile schema](https://github.com/yarilc/hull-core/blob/86ad198e8a977bd05f23b7e760fb37a5a2cbcad1/docs/setup.md#dependency-mirror-profiles)
 for the supported fields and examples.
