@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contracts are [Rovo Dev setup](../openspec/specs/rovo-dev-wrapper/spec.md)
-and the shared [container setup](https://github.com/yarilc/hull-core/blob/86ad198e8a977bd05f23b7e760fb37a5a2cbcad1/openspec/specs/container-setup/spec.md).
+and the shared [container setup](https://github.com/yarilc/hull-core/blob/6d60f4a00e3019c4aaf42402f7404573306268f3/openspec/specs/container-setup/spec.md).
 The shared `setup/` components are copied unchanged from `hull-core` at the
 reference tag recorded in [the network contract](network-contract.md). Rovo Dev
 values come from `agent/profile.json`; harness-specific detail stays in
@@ -63,20 +63,34 @@ before recreating a machine with a schema 3 snapshot.
 
 ## Setup images
 
-Wrappers share images. The proxy, engine and toolchain images are built from
-inputs that are identical in every wrapper, so one image can carry the
-`setup-*` tags of several wrappers and releases. Setup records these images by
-immutable ID, so a launch always uses the image its release recorded, and
-`podman ps` can list the egress and engine containers of an Opal session under
-another wrapper's tag. Setup removes the tags of a candidate it does not
+Each wrapper owns its setup image IDs. Setup labels the proxy, engine and guard
+toolchain images it builds with `io.hull.product=hull-opal`, so different
+wrappers on the same Podman engine get distinct immutable image IDs while
+Podman still shares their underlying filesystem layers on disk. Multiple
+releases of Opal can still share an image ID when build inputs are unchanged,
+and pre-migration installations built before this label existed may still share
+an unlabeled image ID across wrappers until setup reruns (causing `podman ps`
+to display another wrapper's tag for those older containers). Setup records
+these images by immutable ID and removes the tags of a candidate it does not
 activate, but never removes the tags of older releases or killed runs. Remove a
 `setup-*` tag by hand only when no `setup.json` of any wrapper on the same
 Podman engine names it or records its image ID, with `podman untag`; never use
-`podman image rm --force`, which deletes the image for every wrapper that
-records it. The reference's
-[managed installation guide](https://github.com/yarilc/hull-core/blob/86ad198e8a977bd05f23b7e760fb37a5a2cbcad1/docs/setup.md#managed-installation-and-launch)
+`podman image rm --force`, which deletes the image for every release or
+pre-migration installation that records it. The reference's
+[managed installation guide](https://github.com/yarilc/hull-core/blob/6d60f4a00e3019c4aaf42402f7404573306268f3/docs/setup.md#managed-installation-and-launch)
 shows how to read each container's image ID and gives the read-only commands
 that list the removable tags.
+
+## Upgrading Hull
+
+Shared host stores (`hull-toolchains` and host-saved recipe snapshots,
+`hull-mirrors`, and `hull-acl`) are not guaranteed backward-compatible across
+Hull upgrades. Before upgrading Hull, list and remove installed entries with
+`hull-opal --hull-toolchain`, `hull-opal --hull-mirror`, and
+`hull-opal --hull-acl` (`list` then `remove`), then reload them with `add`
+after upgrading; wrapper credentials, project files, and persistent toolchain
+state stay intact. See the full upgrade checklist in the reference's
+[managed installation guide](https://github.com/yarilc/hull-core/blob/6d60f4a00e3019c4aaf42402f7404573306268f3/docs/setup.md#managed-installation-and-launch).
 
 ## Verification
 
@@ -89,5 +103,5 @@ session and the remaining host and real-account follow-up.
 
 Opal uses the shared mirror profile format in `mirror` and `provider` modes.
 See [Managing mirror profiles](mirrors.md#managing-mirror-profiles) for
-registration and verification, and the [reference profile schema](https://github.com/yarilc/hull-core/blob/86ad198e8a977bd05f23b7e760fb37a5a2cbcad1/docs/setup.md#dependency-mirror-profiles)
+registration and verification, and the [reference profile schema](https://github.com/yarilc/hull-core/blob/6d60f4a00e3019c4aaf42402f7404573306268f3/docs/setup.md#dependency-mirror-profiles)
 for the supported fields and examples.
