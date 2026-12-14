@@ -1,5 +1,37 @@
 # Validation record
 
+## Adoption of `hull-ref-17`: 2026-12-14
+
+**Adopted.** `hull-core` tag `hull-ref-17`, commit `6d60f4a00e3019c4aaf42402f7404573306268f3`, from `hull-ref-16`. The copied files are `setup/setup.py` and `tests/test_setup.py`. The `tests/test_reference_copy.py` manifest moved to the tag, and `README.md`, `docs/mirrors.md`, and `docs/toolchains.md` were re-rendered from `hull-core`'s templates.
+
+**Evidence.** The [reference validation](https://github.com/yarilc/hull-core/blob/6d60f4a00e3019c4aaf42402f7404573306268f3/docs/validation.md#release-hull-ref-17-2026-12-14) holds the shared fixture unit results, Python 3.9 compilation, and real-Podman 6.2.0 verification. The adoption checklist used map SHA-256 `0ef556f5255e45fa60e794d8efad6eff0e90dae73c8b413eccfaff527ed5096e`.
+
+**Guide edits** in `docs/setup.md`:
+
+- Replaced the `"Wrappers share images."` section under `## Setup images` with the short `"Each wrapper owns its setup image IDs."` note explaining per-wrapper `io.hull.product=hull-opal` image IDs with shared filesystem layers and ID-safe manual tag removal, linked to `hull-core` at `6d60f4a00e3019c4aaf42402f7404573306268f3` (`isolate-wrapper-setup-images`).
+- Added `## Upgrading Hull` with a concise shared-store upgrade reset reminder naming `--hull-toolchain`, `--hull-mirror`, and `--hull-acl` while preserving credentials and persistent toolchain state, linked to `hull-core` at `6d60f4a00e3019c4aaf42402f7404573306268f3` (`document-upgrade-shared-store-reset`).
+
+The plan's `migration:` line for `docs/setup.md` is gone (`migration_notes()` returns `[]`).
+
+**OpenSpec.** No capability of this wrapper applies: both reference changes touch `container-setup`, which this wrapper does not have (only `rovo-dev-wrapper`). No wrapper OpenSpec change was needed.
+
+**Session.** Linux `aarch64`, Python 3.11.2, private `0700` workspace-mounted `HULL_TEST_TMPDIR`. A Gemini Hydrogen (`flash`) sub-agent ran the unit triad; static checks, tagged render check, serial runner probes, and the CI-equivalent packaging dry-run ran in the main session.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 61 tests, 1 skipped (`test_protected_path_and_writable_overlap`, needs `HULL_TEST_STATE_ROOT`). The sibling check at `hull-ref-17` passed. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable (exit `125`) because `localhost/hull-opal:latest` is absent and the localhost registry refused the connection. |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable (exit `125`) because `localhost/hull-opal:latest` is absent and the localhost registry refused the connection. |
+| Reference renderer, `--check --target ../hull-opal --tag hull-ref-17` | Passed. |
+| `git diff --check` | Passed. |
+| CI-equivalent packaging dry-run at adoption commit `6911cba30c0a25a69ddf38065562f244d944e535` | Passed (`--source-repository yarilc/hull-opal`, `--source-revision 6911cba30c0a25a69ddf38065562f244d944e535`, `sha256sum -c SHA256SUMS` OK). `Verified hull-opal-v1.1.0.tar.gz and hull-opal-v1.1.0.zip (88 files): identical trees, manifest complete, --hull-version and --hull-help passed`. |
+
+Follow-up after closure:
+
+- On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh /Volumes/SSD1/Workspace/sandboxes/hull-opal hull-ref-16 hull-ref-17` (pending).
+- After rerunning `--hull-advanced-setup` on a real host alongside another adopted wrapper (pending): confirm distinct `io.hull.product=hull-opal` image IDs and matching wrapper tags in `podman ps`.
+
 ## Adoption of `hull-ref-16`: 2026-12-14
 
 **Adopted.** `hull-core` tag `hull-ref-16`, commit `86ad198e8a977bd05f23b7e760fb37a5a2cbcad1`, from `hull-ref-15`. The copied files are `.github/scripts/package_release.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `setup/setup.py`, `tests/test_release_packaging.py`, `tests/test_setup.py`. The `tests/test_reference_copy.py` manifest moved to the tag.
