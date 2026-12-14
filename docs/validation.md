@@ -1,5 +1,26 @@
 # Validation record
 
+## Align documentation and shared OpenSpec baseline (`align-opal-docs-and-specs`, 2026-12-14)
+
+**Scope.** Aligned `hull-opal` with the five sibling wrappers (`hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz`, `hull-slate`) without modifying shared code, `agent/`, or the `hull-ref-17` (`6d60f4a`) manifest pin:
+
+- Imported the 14 shared OpenSpec specifications from `hull-core@hull-ref-17` into `openspec/specs/` alongside `rovo-dev-wrapper` (15 specs total), keeping shared requirement and scenario headings aligned for future `adopt-hull-ref-N` syncs.
+- Expanded `docs/setup.md` from 107 lines to the full self-contained wrapper setup guide (including local `### Dependency mirror profiles`, `## Managed installation and launch` with `hull-opal` shared-store upgrade reset checklist, `Each wrapper owns its setup image IDs.`, read-only `setup-*` tag listing, Windows/macOS sections, and Rovo Dev authentication/verification).
+- Expanded `docs/network-contract.md` from 49 lines to 189 lines (portable modes, dependency mirror, project egress ACLs, traffic log, `rovodev-account` profile, and TLS/SNI limits) while preserving the 7-row parity table byte-identical to `hull-core` (`sha256: 7f1065427a2c...`).
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` (Gemini Hydrogen `flash` sub-agent) | Passed: 61 tests, 1 skipped (`test_protected_path_and_writable_overlap`, needs `HULL_TEST_STATE_ROOT`). |
+| `python3 -m unittest tests.test_image_pins tests.test_release_packaging` (Gemini Hydrogen `flash` sub-agent) | Passed: 26/26 tests (`0` failures, `0` skipped). |
+| `openspec validate --specs` | Passed: 15/15 specs valid, 0 errors (pre-existing `>500`-character warnings inherited from `hull-core@hull-ref-17`). |
+| `openspec validate align-opal-docs-and-specs --strict` | Valid (`skip_specs: true`, 0 errors, 0 warnings). |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed (exit 0). |
+| `python3 -I ../hull-core/tools/render_docs.py --check --target . --tag hull-ref-17` | Passed (exit 0). |
+| `propagate.py` compatibility (`migration_notes()` and `range_changes()`) | `migration_notes()` returned `[]`; `range_changes('hull-ref-16', 'hull-ref-17')` recognized `container-setup` as `in target`. |
+| Parity table SHA-256 vs `hull-core/docs/network-contract.md` | Identical (`7f1065427a2c...`). |
+| `git diff --check` and untouched shared/agent files | Passed; `git diff -- tests/test_reference_copy.py setup network launcher agent` empty. |
+| Release packaging dry-run on working-tree export (`--source-repository yarilc/hull-opal`) | Passed (`sha256sum -c SHA256SUMS` OK; `--verify-archives` verified `hull-opal-v1.1.0.tar.gz` and `.zip`, 88 files, identical trees, manifest complete, all local doc links and anchors resolved offline, `--hull-version` and `--hull-help` passed). |
+
 ## Adoption of `hull-ref-17`: 2026-12-14
 
 **Adopted.** `hull-core` tag `hull-ref-17`, commit `6d60f4a00e3019c4aaf42402f7404573306268f3`, from `hull-ref-16`. The copied files are `setup/setup.py` and `tests/test_setup.py`. The `tests/test_reference_copy.py` manifest moved to the tag, and `README.md`, `docs/mirrors.md`, and `docs/toolchains.md` were re-rendered from `hull-core`'s templates.

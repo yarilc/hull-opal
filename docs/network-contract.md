@@ -2,33 +2,173 @@
 
 ## Remote inference and data confidentiality
 
-Remote inference sends prompts and selected context, which may include workspace data, to the configured provider. Hull limits provider connections to the hosts in the selected profile. The request content and the Rovo Dev account used within the end-to-end TLS connection are outside that filter's scope.
+Remote inference sends prompts and selected context, which may include workspace data,
+to the configured provider. Hull limits provider connections to the hosts in the selected
+profile. The request content and the Rovo Dev account used within the end-to-end TLS
+connection are outside that filter's scope.
 
-Offline and mirror modes cannot reach a hosted model. Keeping inference inputs on the machine requires a compatible harness and a locally available model.
+Offline and mirror modes cannot reach a hosted model. Keeping inference inputs on
+the machine requires a compatible harness and a locally available model.
 
-Status: the Rovo Dev wrapper joins the family at `hull-ref-13`. Restricted modes, guided setup and the managed launcher are implemented; setup is described in [docs/setup.md](setup.md). The authenticated provider checks are operator-run and recorded separately in [the validation record](validation.md).
+Status: the Rovo Dev wrapper joined the family at `hull-ref-13` and tracks the shared
+launcher core.
 
-The [Rovo Dev wrapper specification](../openspec/specs/rovo-dev-wrapper/spec.md)
-describes the provider policy. The reference defines shared
-[network egress](https://github.com/yarilc/hull-core/blob/6d60f4a00e3019c4aaf42402f7404573306268f3/openspec/specs/network-egress/spec.md)
-and [host CA trust](https://github.com/yarilc/hull-core/blob/6d60f4a00e3019c4aaf42402f7404573306268f3/openspec/specs/host-ca-trust/spec.md).
+- The validation record tracks synthetic and rootless runtime evidence for each adoption.
+- Authenticated Rovo Dev account checks are operator-run and recorded separately in
+  [the validation record](validation.md).
+- Guided setup and the managed launcher are described in [setup](setup.md).
+
+The durable contract is [network-egress](../openspec/specs/network-egress/spec.md),
+with [host-ca-trust](../openspec/specs/host-ca-trust/spec.md),
+[rovo-dev-wrapper](../openspec/specs/rovo-dev-wrapper/spec.md), and the isolation,
+setup, mirror, session engine, launcher, image, toolchain and mount specifications
+in `openspec/specs/`.
 
 ## Reference and intentional differences
 
 The shared components are copied unchanged from `hull-core` at tag
-`hull-ref-17` (commit `6d60f4a00e3019c4aaf42402f7404573306268f3`): `launcher/`,
-`network/`, `setup/`, the shared tests and the rendered help. Their SHA-256
-digests are held by `tests/test_reference_copy.py`. Rovo Dev-specific behavior stays in
-`agent/profile.json`, `agent/launcher.sh` and [docs/rovo-dev.md](rovo-dev.md):
-the pinned ACLI image, private account and plugin state, read-only opt-in skill
-mount, exact provider policy and Rovo Dev argument dispatch.
+`hull-ref-17` (commit `6d60f4a00e3019c4aaf42402f7404573306268f3`):
+
+- `network/` (except the build output `network/bin/`);
+- `setup/`;
+- `launcher/` (the launcher core `launcher/core.sh`, engine and desktop entries);
+- the shared tests listed in that tag's `tests/test_alignment.py`.
+
+`tests/test_reference_copy.py` holds the SHA-256 of every copied file and fails
+on a changed, missing or extra file; the unchanged `tests/test_alignment.py`
+fails on a profile identifier (`hull-opal`, `hull_opal`, `rovodev`, `rovo-dev`,
+`atlassian`) in a shared file. A defect in a shared file is fixed in `hull-core`
+first and then copied; this repository never carries a fork.
+[network/README.md](../network/README.md) is part of the copy and describes the
+shared mechanism in agent-neutral terms.
+
+Intentional differences are limited to per-agent files:
+
+| File | Rovo Dev value or behavior |
+| --- | --- |
+| `agent/profile.json` | Identity: `hull-opal`, prefix `HULL_OPAL`, labels `io.hull-opal.*`. Images: `localhost/hull-opal`, `localhost/hull-opal-egress`, `localhost/hull-opal-guard-toolchain`. Runtime: home `/hull-home`, command `acli`, exec `/usr/local/bin/acli`. State: configuration `.rovodev` (`HULL_OPAL_CONFIG_DIR`) and private shared directories `.config/acli` and `.local/share/acli` (`private_shared_dirs: true`). Approval variable `HULL_OPAL_YOLO`. Method `account` (`rovodev-account`, `login_args: ["auth", "login"]`). Protected env prefixes `ATLASSIAN_`, `ACLI_`. |
+| `agent/policies/default.json` | `rovodev-account`, revision `rovodev-2026-12-09-v3` (tested on ACLI `1.3.42-stable`) |
+| `hull-opal.sh`, `hull-opal.ps1` | The shared thin entries dispatch macOS/Windows to the dedicated Podman Machine launcher and Linux to the shared core |
+| `agent/launcher.sh` | Rovo Dev profile values and hooks: protected `rovodev` prefix on `acli`; `HULL_OPAL_YOLO` adds `--yolo` only to bare or `run` sessions; opt-in read-only `~/.agents` mount when `HULL_OPAL_AGENTS_DIR=1`; no unverified optional-traffic env overrides |
+| `Containerfile`, `.containerignore` | Pinned `node:22-bookworm-slim` base digest + versioned AMD64/ARM64 `acli` `1.3.42-stable` tarballs verified by SHA-256, no OpenSpec CLI, and copies of `network/relay.py`, `network/mux.py` and `network/revisions.py` |
+| `docs/rovo-dev.md`, `tools/spike-rovo-dev.sh`, `tests/test_wrapper.py`, `tests/test_image_pins.py`, `tests/image-smoke.sh`, `tests/test_reference_copy.py` | Rovo Dev documentation, portable diagnostic spike, synthetic ACLI tests, and host/image pin checks |
+
+As in the reference, an unset or empty state variable selects shared state.
+
+## Modes
+
+| Mode | Agent access | Session container engine (library images) |
+| --- | --- | --- |
+| unset or empty | `provider` (Opal's default); `setup required:` guidance without a protected installation or saved provider settings | As the selected mode |
+| `offline` | Own loopback, pipes and connected socket pairs only | No external path; library images only |
+| `mirror` | Approved dependency routes and active project ACLs through the confined read-only endpoint | The session's mirror/ACL policy; library images only |
+| `provider` | Approved CONNECT destinations (`rovodev-account`), active dependency mirror routes and active project ACLs through one preconnected channel | The session's proxy policy; library images only |
+| `unrestricted` (explicit only) | Ordinary runtime networking | The session's network; may also pull |
+
+Unknown modes fail before image operations. Restricted failures never retry
+with unrestricted networking. `HULL_OPAL_YOLO`, writable configuration, and
+shell mode cannot broaden the outer policy. Restricted sessions have no direct
+route, external resolver, UDP/QUIC, host/LAN/metadata access or proxy
+administration access. Every agent container, in every mode, drops all
+capabilities, enables no-new-privileges and has verified memory, CPU and
+process budgets.
+
+Restricted launches follow the shared launcher phases in the reference
+contract. The launcher admits the mode, rejects the obsolete exact
+`HULL_OPAL_PODMAN=1` opt-in and verifies the host engine before image
+operations. It validates state (requiring private ownership and permissions on
+`.rovodev`, `.config/acli` and `.local/share/acli`) and the toolchain library,
+prepares the restricted path and checks qualification for the effective
+identity on the current Linux boot. A protected managed launch runs the fixed
+credential-free gate when it needs fresh evidence and waits for success before
+starting the application. Direct manual use of a prepared installation can run
+`--hull-qualify` with the same mode and settings. The guard replaces the image
+entrypoint and then runs `/usr/local/bin/acli`. The launcher cleans up only
+the session resources it owns.
+
+An enabled library with images gives the session a private engine. The launcher
+binds qualification to that path when needed. Engine and nested containers
+share the session's egress boundary. The host launch socket stays on the host.
+See [Container tests](toolchains.md#container-tests--session-container-engine).
+
+## Dependency mirror
+
+The trusted service accepts bodyless `GET` and `HEAD` for approved routes under
+`http://127.0.0.1:18081/mirror/`. It connects to approved repository prefixes
+over verified HTTPS and omits client credentials. Approved upstreams can see
+request paths, allowed read headers and timing. Provider sessions keep their
+end-to-end CONNECT tunnels alongside the mirror. Offline sessions have no
+external channel.
+
+The operator manages and verifies profiles with `--hull-mirror`. On managed
+macOS and Windows the profile library lives under `${HOME}/.config/hull/shared/mirrors/`
+and survives machine recreation. Workspace selections (`.hull-mirrors.json`) and
+eligible default toolchains activate only installed names. The launcher
+snapshots the active profiles for the session. Approved LAN repositories use an
+explicit address scope for their exact host, port and prefix. The
+[setup guide](setup.md#dependency-mirror-profiles) and
+[mirrors guide](mirrors.md) document the profile library, Windows/macOS
+support and client configuration.
+
+Nested containers and builds with `--network=host` join the session engine's
+network namespace and can reach the confined listener. With `--network=none`
+they cannot reach it. Mirror and provider modes use mux protocol 2 and guard
+revision `abi3-seccomp-mux-v2`.
+
+## Project egress ACLs and traffic log
+
+Project ACLs extend the same loopback endpoint with read-only `GET`/`HEAD`
+access at `http://127.0.0.1:18081/acl/<host>[:<port>]/<path>`, managed on the
+host with `--hull-acl add|list|remove` from the project directory and stored
+outside session-writable mounts. ACLs are active in `mirror` and `provider`
+modes (never widening provider CONNECT destinations); sessions read approved
+URLs through `hull-fetch` without query strings or caching.
+
+In `mirror` and `provider` modes the trusted egress service records every
+mirror, ACL and CONNECT event in a private session traffic log (`traffic.jsonl`,
+capped at 5 MiB with fixed reason codes and no headers, credentials, cookies,
+query strings or bodies), retaining the 10 most recent sessions per project for
+inspection via `--hull-netlog`. See [docs/mirrors.md](mirrors.md).
+
+## Provider profile
+
+| Profile | Destinations | Credential | Status |
+| --- | --- | --- | --- |
+| `rovodev-account` | `as.atlassian.com:443`, `api.atlassian.com:443`, `api.statsig.com:443`, `mcp.atlassian.com:443` | Account data under private `.config/acli` and `.rovodev` | Policy revision `rovodev-2026-12-09-v3`, pinned to ACLI `1.3.42-stable`; real-account verification remains separately authorized operator follow-up |
+
+See [docs/rovo-dev.md](rovo-dev.md#provider-mode-and-exact-destinations) for
+the provenance of each destination, MCP endpoint transport scope, and policy
+upgrade requirements. Optional traffic is denied by policy rather than relying
+on unverified CLI flags. Customer-specific or dynamic destinations have no
+unrestricted fallback and require an explicit policy decision.
+
+## Limits
+
+Destination filtering permits data to be sent to allowed services. The proxy
+binds an approved CONNECT hostname/address to exactly matching normalized SNI
+in the initial TLS 1.2/1.3 ClientHello before forwarding client bytes, and
+binds the retried ClientHello after a TLS 1.3 HelloRetryRequest the same way.
+ECH/GREASE, missing/malformed/mismatched names and inspection limits/timeouts
+fail closed. TLS 1.2 renegotiation is an accepted limitation: its ClientHello
+is encrypted under the established session and the proxy never decrypts TLS.
+This is not exclusive provider application access: encrypted HTTP
+Host/authority, content, domain fronting with matching SNI, and shared services
+remain opaque. Network activity performed remotely by provider-hosted tools is
+outside the local boundary.
+
+### Credential-injecting interception (not implemented)
+
+Credential-injecting TLS interception (where the proxy holds credentials and
+re-signs upstream TLS) conflicts with the end-to-end no-decryption guarantee
+and is not implemented; it would require an explicit operator decision and its
+own change. Provider tunnels continue to forward TLS end to end.
 
 ## Six-wrapper parity checklist
 
 The reference is `hull-core`; the six wrappers are Claude, Codex, Antigravity,
-OpenCode, Pi and Rovo Dev. Ports copy `network/`, `setup/` and the shared tests
-unchanged. Each wrapper keeps its own profile, launcher part, image, per-agent
-tests, parity row and validation record.
+OpenCode, Pi and Rovo Dev. Ports copy `network/`, `setup/`, `launcher/` and
+the shared tests unchanged. Each wrapper keeps its own profile, launcher part,
+image, per-agent tests, parity row and validation record.
 
 ## Contract adoption
 
@@ -43,7 +183,7 @@ tests, parity row and validation record.
 | Rovo Dev | Adopted `hull-ref-17`: verified tagged shared copy | Rovo Dev CLI wrapper with a pinned ACLI image, empty image home, private account and plugin state, read-only opt-in skill mount, exact provider policy and Rovo Dev arguments | The `hull-ref-12` shared copy was verified in the wrapper before the family release; `hull-ref-13` adoption results and host checks remain pending For `hull-ref-15`, the working-session adoption checks passed. Native runner checks are pending. See the [adoption record](https://github.com/yarilc/hull-opal/blob/b75c7d076dd5919af1211b84459887914f6097b3/docs/validation.md#adoption-of-hull-ref-15-2026-12-10). For `hull-ref-16`, the working-session adoption checks and the packaging dry-run passed. Native runner checks are pending. See the [adoption record](https://github.com/yarilc/hull-opal/blob/0d758f0c71f6b13faefe9f3f474d3ed155c0fa6d/docs/validation.md#adoption-of-hull-ref-16-2026-12-14). For `hull-ref-17`, the working-session adoption checks and the packaging dry-run passed. Native runner checks are pending. See the [adoption record](https://github.com/yarilc/hull-opal/blob/cb49f65441b8dcc9860e7a9636bb803e65083821/docs/validation.md#adoption-of-hull-ref-17-2026-12-14). | Real-account Rovo Dev verification is pending and requires separate operator authorization |
 
 Earlier results keep the tag and outcome they were recorded at; only the
-contract adoption cells move when a release is adopted. The Rovo Dev row is
-new in `hull-ref-13` and carries the verified `hull-ref-12` shared copy as its
-starting evidence. Real-account verification remains an operator follow-up
+contract adoption cells move when a release is adopted. The Rovo Dev row was
+added at `hull-ref-13` and carries the verified `hull-ref-12` shared copy as
+its starting evidence. Real-account verification remains an operator follow-up
 with separate authorization.
