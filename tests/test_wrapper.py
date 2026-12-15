@@ -3,8 +3,8 @@
 Shared launcher behavior is tested by tests/test_launcher.py with fixture
 profiles. These cases exercise what only hull-opal's own profile and agent part
 show: the `acli rovodev` prefix, the account login arguments, the private
-`.rovodev`/`.config/acli`/`.local/share/acli` boundary and the read-only
-global-skills opt-in.
+`.rovodev`/`.config/acli` boundary, the executable `.local/share/acli` guest
+cache and the read-only global-skills opt-in, which the shared core now owns.
 """
 import json
 import os
@@ -48,6 +48,17 @@ class WrapperTests(unittest.TestCase):
             'FAKE_IMAGE_ENTRYPOINT': '/usr/local/bin/acli',
             'HULL_OPAL_TOOLCHAINS': '0',
         }
+        fstype = subprocess.run(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(self.base)],
+                                text=True, capture_output=True).stdout.strip()
+        if fstype in ('virtiofs', 'drvfs', '9p', 'vboxsf', 'fuse.osxfs'):
+            # The core keeps guest cache and scratch off host shares, as the reference's test_wrapper.py does.
+            native_tmp = tempfile.TemporaryDirectory(prefix='hull-opal-native-')
+            self.addCleanup(native_tmp.cleanup)
+            native_base = Path(native_tmp.name)
+            (native_base / 'cache').mkdir(mode=0o700)
+            (native_base / 'state').mkdir(mode=0o700)
+            self.env['XDG_CACHE_HOME'] = str(native_base / 'cache')
+            self.env['XDG_STATE_HOME'] = str(native_base / 'state')
 
     def run_wrapper(self, *args, wrapper=WRAPPER, **env):
         return subprocess.run([str(wrapper), *args], cwd=self.project, env=self.env | env,
@@ -80,11 +91,12 @@ class WrapperTests(unittest.TestCase):
                                 env={'PATH': '/usr/bin:/bin', 'HOME': str(self.home)},
                                 text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('HULL_OPAL_AGENTS_DIR', result.stdout)
+        # The opt-in is a core variable now: one line in the shared section, none from agent/help.txt.
+        self.assertEqual(result.stdout.count('HULL_OPAL_AGENTS_DIR'), 1)
         self.assertIn('rovodev-account: as.atlassian.com, api.atlassian.com, api.statsig.com, '
                       'mcp.atlassian.com', result.stdout)
         self.assertLess(result.stdout.index('HULL_OPAL_NETWORK'), result.stdout.index('HULL_OPAL_YOLO'))
-        self.assertLess(result.stdout.index('HULL_OPAL_YOLO'), result.stdout.index('HULL_OPAL_AGENTS_DIR'))
+        self.assertLess(result.stdout.index('HULL_OPAL_AGENTS_DIR'), result.stdout.index('HULL_OPAL_YOLO'))
         self.assertIn('Atlassian data', result.stdout)
         self.assertIn('MCP', result.stdout)
         self.assertEqual(self.calls(), [])
@@ -196,9 +208,29 @@ class WrapperTests(unittest.TestCase):
     def test_shared_configuration_maps_the_discovered_acli_dir(self):
         profile = json.loads((ROOT / 'agent/profile.json').read_text())
         self.assertEqual(profile['native']['config_home'], '.rovodev')
-        self.assertEqual(profile['native']['shared_dirs'], ['.config/acli', '.local/share/acli'])
+        self.assertEqual(profile['native']['shared_dirs'], ['.config/acli'])
+        self.assertEqual(profile['native']['cache_dirs'], [{'path': '.local/share/acli', 'exec': True}])
+        self.assertEqual(profile['native'].get('scratch_dirs', []), [])
         self.assertTrue(profile['native']['private_shared_dirs'])
         self.assertEqual(profile['native']['approval_bypass_env'], 'HULL_OPAL_YOLO')
+
+    def test_plugin_runtime_is_an_executable_project_guest_cache(self):
+        cache_root = Path(self.env.get('XDG_CACHE_HOME') or self.home / '.cache') / 'hull/projects'
+        self.state.mkdir(mode=0o700)
+        for env in ({}, {'HULL_OPAL_STATE_DIR': str(self.state)}):
+            with self.subTest(env=env):
+                self.log.unlink(missing_ok=True)
+                result = self.run_wrapper(**env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                volumes = self.options(self.agent_create(), '--volume')
+                plugin = [v for v in volumes if ':/hull-home/.local/share/acli:' in v]
+                self.assertEqual(len(plugin), 1, volumes)
+                source, _, options = plugin[0].split(':')
+                self.assertTrue(Path(source).is_relative_to(cache_root), plugin)
+                self.assertEqual(options.split(',')[:3], ['rw', 'nosuid', 'nodev'])
+                self.assertNotIn('noexec', options.split(','))
+                self.assertFalse([v for v in volumes if v.startswith(f'{self.home}/.local/share/acli:')], volumes)
+        self.assertFalse((self.home / '.local/share/acli').exists())
 
     def test_global_skills_require_exact_opt_in_and_are_read_only(self):
         (self.home / '.agents').mkdir()
@@ -216,11 +248,13 @@ class WrapperTests(unittest.TestCase):
         (self.home / '.agents').symlink_to(self.home / 'link')
         result = self.run_wrapper(HULL_OPAL_AGENTS_DIR='1')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f'{real}:/hull-home/.agents:ro', self.options(self.agent_create(), '--volume'))
+        self.assertIn(f'{real}:/hull-home/.agents:ro,nosuid,nodev', self.options(self.agent_create(), '--volume'))
 
     def test_missing_global_skills_stops_before_the_engine(self):
         result = self.run_wrapper(HULL_OPAL_AGENTS_DIR='1')
-        self.assert_refused_before_engine(result, 'HULL_OPAL_AGENTS_DIR=1', '/.agents')
+        self.assert_refused_before_engine(result, 'HULL_OPAL_AGENTS_DIR=1 requires an existing directory',
+                                          f'{self.home}/.agents')
+        self.assertFalse((self.home / '.agents').exists())
 
 
 class ProviderTests(WrapperTests):
@@ -360,6 +394,7 @@ print('fixture-policy')
     test_shell_mode_never_adds_the_rovodev_prefix = None
     test_state_conflict_stops_before_the_engine = None
     test_shared_configuration_maps_the_discovered_acli_dir = None
+    test_plugin_runtime_is_an_executable_project_guest_cache = None
     test_global_skills_require_exact_opt_in_and_are_read_only = None
     test_missing_global_skills_stops_before_the_engine = None
 

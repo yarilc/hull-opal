@@ -32,15 +32,15 @@ rm -f "$sentinel"
 # The Rovo Dev plugin directory must be traversable and writable by the
 # non-root caller: a root-owned 0700 parent copied up from the image would make
 # the bind-mounted path unreachable. Direct image smoke runs use the ephemeral
-# home, so create the path here; wrapper shared-state sessions mount it from
-# the caller's private host state.
+# home, so create the path here; wrapper sessions mount it from the project's
+# executable native Linux guest cache.
 mkdir -p /hull-home/.local/share/acli
 [[ -d /hull-home/.local/share/acli && -w /hull-home/.local/share/acli ]]
 plugin_sentinel=/hull-home/.local/share/acli/.image-smoke-plugin-sentinel
 touch "$plugin_sentinel"
 rm -f "$plugin_sentinel"
 
-# In shared-state sessions the plugin directory is a separate read/write bind
+# In wrapper sessions the plugin directory is a separate read/write bind
 # mount and must permit native plugin execution. The direct image smoke below
 # keeps /hull-home noexec, so check exec only when the path is its own mount.
 plugin_source=$(findmnt --noheadings --output SOURCE --target /hull-home/.local/share/acli)

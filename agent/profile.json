@@ -22,7 +22,8 @@
     "config_dir_env": "HULL_OPAL_CONFIG_DIR",
     "approval_bypass_env": "HULL_OPAL_YOLO",
     "config_home": ".rovodev",
-    "shared_dirs": [".config/acli", ".local/share/acli"],
+    "shared_dirs": [".config/acli"],
+    "cache_dirs": [{"path": ".local/share/acli", "exec": true}],
     "private_shared_dirs": true,
     "protected_env": ["ATLASSIAN_", "ACLI_"]
   },

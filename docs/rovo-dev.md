@@ -15,16 +15,28 @@ native flag precedes the remaining arguments. Other native commands such as
 probe never receive the wrapper-injected flag. An operator can still pass
 `--yolo` or its alias `--disable-permission-checks` explicitly.
 
-The spike recorded three private native state paths: `.rovodev` (declared as
-the native configuration home, overridden by `HULL_OPAL_CONFIG_DIR`),
+The spike recorded three native state paths: `.rovodev` (declared as the
+native configuration home, overridden by `HULL_OPAL_CONFIG_DIR`),
 `.config/acli`, which contains ACLI configuration and `global_auth_config.yaml`,
 and `.local/share/acli`, which holds the downloaded Rovo Dev plugin runtime
-(native binaries and Python shared libraries). All three are caller-owned
-private directories under the home; none is copied into the image. The plugin
-directory is mounted read/write without `noexec` so those binaries can execute,
-while `/tmp` and the ephemeral `/hull-home` tmpfs stay `noexec`. `HULL_OPAL_STATE_DIR`
-selects an isolated private home and conflicts with `HULL_OPAL_CONFIG_DIR`.
-Unsafe ownership or permissions stop the launch without automatic repair.
+(native binaries and Python shared libraries). None is copied into the image.
+`.rovodev` and `.config/acli` hold the account and stay caller-owned private
+host directories. The plugin runtime is a re-downloadable cache: the shared
+launcher keeps `.local/share/acli` in the native Linux guest cache, isolated per
+project and state scope, and mounts it read/write without `noexec` so its
+binaries can execute. It stays warm across sessions of the same project and is
+downloaded again in a new project, after `--hull-cache prune` or after the
+Podman Machine is recreated. With `HULL_OPAL_READONLY_STATE=1` it is a fresh
+per-session scratch directory instead. `/tmp` and the ephemeral guest-scratch
+`/hull-home` stay `noexec`. `HULL_OPAL_STATE_DIR` selects an isolated private
+home and conflicts with `HULL_OPAL_CONFIG_DIR`. Unsafe ownership or permissions
+stop the launch without automatic repair.
+
+Earlier versions of `hull-opal` mounted the host `~/.local/share/acli`. That
+directory is no longer mounted: Rovo Dev downloads its plugin runtime again into
+the guest cache on the first run, and the account in `.rovodev` and
+`.config/acli` is unchanged. The old host directory stays on disk until you
+remove it.
 
 ## Approval preference
 
@@ -51,11 +63,13 @@ Version evidence and credential-free verification are recorded in
 ## Global skills
 
 Repository `.agents/skills` remain available through the normal workspace
-mount. Global `~/.agents` is never mounted by default. Setting
-`HULL_OPAL_AGENTS_DIR` to exactly `1` mounts the physical host directory
-read-only at `/hull-home/.agents`; a missing directory stops the launch before
-any engine query. Any other value leaves it unmounted, and the mount is never
-made writable.
+mount. Global skills are never mounted by default. Setting
+`HULL_OPAL_AGENTS_DIR` to exactly `1` makes the shared launcher mount the
+physical `~/.agents` on native Linux, or `~/.config/hull/shared/.agents` on
+macOS and Windows Podman Machine hosts, read-only at `/hull-home/.agents` with
+`nosuid,nodev`; a missing or inaccessible directory stops the launch before any
+engine query. Any other value leaves it unmounted, and the mount is never made
+writable.
 
 ## Provider mode and exact destinations
 

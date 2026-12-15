@@ -15,7 +15,9 @@ AGENT_COMMAND=acli
 AGENT_EXEC=/usr/local/bin/acli
 AGENT_CONFIG_DIR_ENV=HULL_OPAL_CONFIG_DIR
 AGENT_CONFIG_HOME=.rovodev
-AGENT_SHARED_DIRS=(.config/acli .local/share/acli)
+AGENT_SHARED_DIRS=(.config/acli)
+AGENT_CACHE_DIRS=(.local/share/acli:exec)
+AGENT_SCRATCH_DIRS=()
 AGENT_PRIVATE_SHARED_DIRS=1
 AGENT_APPROVAL_BYPASS_ENV=HULL_OPAL_YOLO
 AGENT_EXEC_TMP=0
@@ -29,30 +31,6 @@ AGENT_RESTRICTED_ENV=()
 AGENT_PROVIDER_ENV=()
 AGENT_UNSET_ENV=()
 AGENT_RESERVED_ENV=()
-
-# The physical opted-in global skills directory, set by agent_validate.
-rovodev_agents_dir=''
-
-rovodev_opt_in() {
-    local variable=$1 path=$2 resolved
-    [[ ${!variable:-} == 1 ]] || return 0
-    resolved=$(cd -- "$path" 2>/dev/null && pwd -P) && [[ $path == /* && -d $resolved ]] \
-        || { printf '%s: %s=1 but the directory does not exist: %s\n' "$AGENT_NAME" "$variable" "$path" >&2; return 1; }
-    printf '%s' "$resolved"
-}
-
-# Runs before any engine query or state operation.
-agent_validate() {
-    local mode=${1:-}
-    rovodev_agents_dir=$(rovodev_opt_in HULL_OPAL_AGENTS_DIR "${HOME:-}/.agents") || return 1
-    :
-}
-
-# Global skills are never mounted by default and stay read-only when enabled.
-agent_mounts() {
-    local home=$2
-    [[ -z $rovodev_agents_dir ]] || agent_mount_specs+=("ro:$rovodev_agents_dir:$home/.agents")
-}
 
 # Rovo Dev's --yolo belongs to `run`, not to the `rovodev` parent command. The
 # core places bypass arguments immediately after the command prefix, so the
