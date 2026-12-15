@@ -21,6 +21,46 @@
 | `git diff --check` and untouched shared/agent files | Passed; `git diff -- tests/test_reference_copy.py setup network launcher agent` empty. |
 | Release packaging dry-run on working-tree export (`--source-repository yarilc/hull-opal`) | Passed (`sha256sum -c SHA256SUMS` OK; `--verify-archives` verified `hull-opal-v1.1.0.tar.gz` and `.zip`, 88 files, identical trees, manifest complete, all local doc links and anchors resolved offline, `--hull-version` and `--hull-help` passed). |
 
+## Adoption of `hull-ref-18`: 2026-12-15
+
+**Adopted.** `hull-core` tag `hull-ref-18`, commit `93259e4095c57536d51be6c6b385d43907f9dd48`, from `hull-ref-17`. `tools/propagate.py` copied 34 shared files and added `setup/cache.py`, `tests/test_cache.py`, `tests/fixtures/agent/help/cache.txt` and `tests/fixtures/shell-agent/help/cache.txt`. The `tests/test_reference_copy.py` manifest moved to the tag, and `README.md`, `docs/{linux,macos,windows,mirrors,security,toolchains}.md` and `help/{main,cache}.txt` were re-rendered from `hull-core`'s templates.
+
+**Evidence.** The [reference validation](https://github.com/yarilc/hull-core/blob/93259e4095c57536d51be6c6b385d43907f9dd48/docs/validation.md#release-hull-ref-18-2026-12-15) holds the shared fixture unit results, Python 3.9 compilation, PowerShell checks and the packaging dry-run. The adoption checklist used map SHA-256 `df93ba54c90bc8562e50f4a050d9ea60c9992c1de0c859f469f8743b954051a3`.
+
+**Wrapper edits:**
+
+- `agent/profile.json` moves `.local/share/acli`, the downloaded Rovo Dev plugin runtime, from `native.shared_dirs` to `native.cache_dirs` with `exec: true`; `.config/acli` stays the only private shared directory, and the profile still declares no `native.scratch_dirs` or `native.exec_tmp`. `agent/launcher.sh` mirrors it with `AGENT_SHARED_DIRS=(.config/acli)`, `AGENT_CACHE_DIRS=(.local/share/acli:exec)` and `AGENT_SCRATCH_DIRS=()`. The values match the tag's `setup/family-paths.json`.
+- `agent/launcher.sh` drops its global skills hook (`rovodev_agents_dir`, `rovodev_opt_in`, `agent_validate`, `agent_mounts`) and `agent/help.txt` its two opt-in lines: the core mounts `/hull-home/.agents` `ro,nosuid,nodev` for the exact `HULL_OPAL_AGENTS_DIR=1` and lists the variable among the common variables. `docs/` and `help/main.txt` were re-rendered after these edits.
+- `docs/rovo-dev.md` and `docs/setup.md` describe the plugin runtime on the executable guest cache, the upgrade from the host `~/.local/share/acli` (no longer mounted; Rovo Dev downloads the runtime again) and the core's opt-in; `docs/setup.md` carries the reference's SELinux labeling paragraph. `AGENTS.md` and `docs/network-contract.md` follow.
+- `tests/test_wrapper.py` checks the profile fields, one `/hull-home/.local/share/acli` mount from the guest project cache without `noexec` in shared and isolated state, no host `~/.local/share/acli`, the help order and the core's `ro,nosuid,nodev` `.agents` mount, and points `XDG_CACHE_HOME` and `XDG_STATE_HOME` at a native temporary directory when its base lies on a host share, as the reference's `tests/test_wrapper.py` does. `tests/test_runtime.py` checks that the plugin runtime executes, lands in the project's guest cache and stays warm, and that `/hull-home` is `noexec` and not a `tmpfs`; `tests/image-smoke.sh` comments name the guest cache.
+
+The plan's `migration:` lines are gone (`migration_notes()` returns `[]`), and `bash -n agent/launcher.sh` passes.
+
+**Specs.** The archived change `2026-12-15-adopt-hull-ref-18` synced `container-isolation`, `container-setup`, `dependency-mirror`, `macos-launcher`, `network-egress`, `shared-launcher` and `windows-launcher` with the reference's storage changes, updated `rovo-dev-wrapper` (`Private Rovo Dev state`, `Skills integration`, `Static rendered management help`), and added the `storage-classes` and `guest-cache-management` specs.
+
+**Session.** Linux `aarch64`, Python 3.11.2, private `0700` workspace-mounted `HULL_TEST_TMPDIR` (on `virtiofs`; `/tmp` is `noexec`). Parallel Claude Haiku sub-agents ran the unit modules, each report checked against its log. `tests.test_wrapper` also ran in `localhost/docgen:1.0.0` (Python 3.12.3, as root, `--network=none`, `HULL_TEST_TMPDIR` on the container's native root filesystem). The candidate and baseline Docgen runs used the session's TCP-connected Podman 6.2.0 engine one after the other, while the host runs went on in parallel; no failure came from that sharing. The baseline is the wrapper's `main` at `hull-ref-17`, extracted with `git archive`. Static checks, the tagged render check, the serial runner probes and the packaging dry-run ran in the main session.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 63 tests, 1 skipped (`test_protected_path_and_writable_overlap`, needs `HULL_TEST_STATE_ROOT`). The sibling checks passed. The first run, on the tag's original commit `6f3611f`, failed the shared `LauncherConsistency.test_agent_part_mismatch_is_detected`, which replaced the literal `AGENT_CACHE_DIRS=()`; this triad comes from the corrected tag (see below). |
+| `python3 -m unittest tests.test_wrapper`, session host | 22 tests; 1 failing method, `ProviderTests.test_account_profile_is_exact_and_carries_no_credentials`: the synthetic installation's `network/control.py` cannot bind its `AF_UNIX` socket in this session (`Operation not permitted`). The two provider YOLO cases skip for the same reason. On the `hull-ref-17` baseline 21 tests and the same method fails, for the same reason. No method fails only on the candidate. |
+| `python3 -m unittest tests.test_wrapper`, Docgen | Passed: 22 tests. The baseline passed its 21 tests there too. |
+| `python3 -m unittest tests.test_setup_wrapper` | Passed: 13 tests. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| `bash tests/run-runtime.sh` modes `--setup-runtime`, `--qualification`, `--wrapper`, `default`, `--network` | Unavailable (exit `125`) because `localhost/hull-opal:latest` is absent and the localhost registry refused the connection. |
+| Reference renderer, `--check --target ../hull-opal --tag hull-ref-18` | Passed. |
+| `git diff --check`, `bash -n` on the entry, the core and the agent part | Passed. |
+| Strict validation of `adopt-hull-ref-18` | No errors and no warnings. |
+| `openspec validate --specs --strict` after the archive | No errors. 27 warnings in 11 of 17 specs, all for requirement text that already exceeded 500 characters on `main`, where 11 of 15 specs had 33. Six requirements now fall under the limit (`container-isolation` "Ephemeral constrained temporary storage" and "Launch inputs on SELinux hosts", `container-setup` "Persistent non-secret managed launch preferences", `macos-launcher` "Protected managed installation in the guest" and "Workspace mapping and entry protection", `network-egress` "Single protected agent profile"), and the new `storage-classes` and `guest-cache-management` specs pass. |
+| CI-equivalent packaging dry-run at adoption commit `54aa9c2381cdd516d15d1508d3675e3c1c1a8292` | Passed (`--source-repository yarilc/hull-opal`, `--source-revision 54aa9c2381cdd516d15d1508d3675e3c1c1a8292`, `sha256sum -c SHA256SUMS` OK). `Verified hull-opal-v1.1.0.tar.gz and hull-opal-v1.1.0.zip (90 files): identical trees, manifest complete, --hull-version and --hull-help passed`. The temporary archives were removed. |
+
+**Tag correction.** `hull-ref-18` moved before push from `6f3611f` to `93259e4`, whose shared `tests/test_alignment.py` replaces each whole guest directory declaration in `LauncherConsistency.test_agent_part_mismatch_is_detected`; the old case failed here because this wrapper declares `native.cache_dirs` (see the reference record). This adoption took the corrected file, and the manifest and the citations above name the new commit. Haiku sub-agents ran the triad of the four adopted wrappers at the same time, each checked against its log.
+
+Follow-up after closure:
+
+- On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh /Volumes/SSD1/Workspace/sandboxes/hull-opal hull-ref-17 hull-ref-18` (pending). It covers the runner modes that need the wrapper's image.
+- On a real host (pending): open a shared-state and an isolated-state Rovo Dev session, and confirm `/hull-cache`, `/hull-scratch`, the guest-scratch `/hull-home`, the plugin runtime downloaded again into the executable guest cache, `HULL_OPAL_AGENTS_DIR=1` and `--hull-cache list`.
+
 ## Adoption of `hull-ref-17`: 2026-12-14
 
 **Adopted.** `hull-core` tag `hull-ref-17`, commit `6d60f4a00e3019c4aaf42402f7404573306268f3`, from `hull-ref-16`. The copied files are `setup/setup.py` and `tests/test_setup.py`. The `tests/test_reference_copy.py` manifest moved to the tag, and `README.md`, `docs/mirrors.md`, and `docs/toolchains.md` were re-rendered from `hull-core`'s templates.

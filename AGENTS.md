@@ -12,12 +12,12 @@ session lifecycle.
 `agent/profile.json` is the single source of Rovo-specific values: wrapper and
 variable names, images, labels, state paths, the native `acli` command, the
 account login arguments and the exact provider hosts. `agent/launcher.sh` mirrors
-it and adds the `acli rovodev` command prefix and the read-only global-skills
-opt-in. `agent/policies/default.json` is the exact static network policy.
+it and adds the `acli rovodev` command prefix; the shared core owns the
+read-only global-skills opt-in. `agent/policies/default.json` is the exact static network policy.
 `Containerfile` pins the architecture-specific ACLI artifact and its checksum.
 
 `network/`, `setup/`, `launcher/` and the shared tests are copied unchanged from
-`hull-core` at tag `hull-ref-17`. Never edit them here. `tests/test_reference_copy.py`
+`hull-core` at tag `hull-ref-18`. Never edit them here. `tests/test_reference_copy.py`
 holds the byte-identity manifest and `tests/test_alignment.py` checks that shared
 files contain no wrapper identifiers and that the thin entry, profile, agent part,
 help and image agree.
@@ -29,11 +29,13 @@ contains Rovo-specific notes, the rendered family documents, the spike guide and
 ## Security & Configuration
 
 Never copy credentials into the image or mount the host Podman socket into a
-session. Keep `.rovodev`, `.config/acli` and the Rovo Dev plugin runtime in
-`.local/share/acli` private and caller-owned; do not repair their permissions
-automatically. The plugin directory is a writable, exec-capable shared mount;
-`/tmp` and the ephemeral `/hull-home` tmpfs remain `noexec`. Global `~/.agents`
-is mounted only when `HULL_OPAL_AGENTS_DIR` is exactly `1`, and always read-only.
+session. Keep `.rovodev` and `.config/acli` private and caller-owned; do not
+repair their permissions automatically. The Rovo Dev plugin runtime in
+`.local/share/acli` is a writable, exec-capable profile guest cache directory
+(`native.cache_dirs`) on native Linux guest storage, never a host mount; `/tmp`
+and the ephemeral guest-scratch `/hull-home` remain `noexec`. The shared core
+mounts global skills only when `HULL_OPAL_AGENTS_DIR` is exactly `1`, and always
+read-only.
 Provider mode admits exactly `as.atlassian.com:443`, `api.atlassian.com:443`,
 `api.statsig.com:443` and `mcp.atlassian.com:443` and never falls back to
 unrestricted networking.

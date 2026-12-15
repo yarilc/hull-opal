@@ -47,9 +47,8 @@ paths and timing.
 
 On a fresh installation, basic setup uses shared state and the current
 workspace. On native Linux, shared state defaults to `~/.rovodev` (overridable
-with `HULL_OPAL_CONFIG_DIR`) together with `.config/acli` and
-`.local/share/acli` (`private_shared_dirs: true`); on macOS and Windows Podman
-Machine hosts, shared state defaults to `${HOME}/.config/hull/hull-opal/config`
+with `HULL_OPAL_CONFIG_DIR`) together with `.config/acli`
+(`private_shared_dirs: true`); on macOS and Windows Podman Machine hosts, shared state defaults to `${HOME}/.config/hull/hull-opal/config`
 (and isolated state defaults to `${HOME}/.config/hull/hull-opal/state`) with
 shared directories under `${HOME}/.config/hull/shared/<relative>`, so user data
 survives machine recreation. When a host sandbox directory is active, setup
@@ -108,10 +107,13 @@ setup/qualification retain their own dispatch checks. Standalone
 `--hull-qualify` keeps its offline default when no mode is set and can run only
 fixed controls, never a supplied command.
 
-Global skills under `~/.agents` are never mounted unless
-`HULL_OPAL_AGENTS_DIR` is exactly `1`, in which case the physical host
-directory is mounted read-only at `/hull-home/.agents`. Repository
-`.agents/skills` remain available through the ordinary workspace mount.
+Global skills are never mounted unless `HULL_OPAL_AGENTS_DIR` is exactly `1`.
+The shared launcher then mounts `$HOME/.agents` on native Linux, or
+`${HOME}/.config/hull/shared/.agents` on macOS and Windows Podman Machine
+hosts, read-only at `/hull-home/.agents` with `nosuid,nodev`. A missing or
+inaccessible directory stops the launch before any engine query, and the
+launcher never creates it. Repository `.agents/skills` remain available through
+the ordinary workspace mount.
 
 The runtime image does not bundle the OpenSpec CLI and sessions do not share
 the host's OpenSpec configuration directory. Add the OpenSpec toolchain from
@@ -147,8 +149,11 @@ compatibility; denials stop preparation while policies stay active.
 
 When the verified engine reports SELinux enabled
 (`podman info --format '{{.Host.Security.SELinuxEnabled}}'`), the plan lists
-each planned state directory, and the toolchain library, that confined
-containers cannot use yet:
+each planned state directory, the toolchain library, existing toolchain state
+subdirectories under `<shared_dirs_base>/.config/hull-toolchain-state`, and any
+existing guest cache roots (`${XDG_CACHE_HOME:-$HOME/.cache}/hull/projects` and
+`${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror`) that confined containers cannot
+use yet:
 `label for container use (SELinux, container_file_t:s0, recursive): <path>`.
 A directory needs no label when it already has the shared container label or
 lies on a filesystem mounted with a fixed `context=` option, such as the Podman
@@ -157,11 +162,18 @@ advanced plan covers the listed labels. After preparing the state directories,
 setup creates a missing library, labels each listed directory with
 `chcon -R -t container_file_t -l s0` and reports
 `Labeled for container use (SELinux): <path>` among the persistent preparation
-effects. A failing `chcon` stops setup with its error. Setup also labels its
-disposable smoke workspace, which it removes afterwards, and stages any
-opted-in host CA bundle as a private `0400` copy in a labeled temporary
-directory for `build-ca` image build secrets without relabeling the operator's
-CA file. It never lists or labels an operator workspace. `container_file_t` is
+effects. Per-session guest scratch mounts (`/hull-scratch`, ephemeral home,
+profile `scratch_dirs`, and `READONLY_STATE=1` scratch caches) use private `:Z`
+labels at launch without touching host state, while shared project caches, the
+`.local/share/acli` guest cache among them, and the trusted proxy-only mirror
+cache use `container_file_t:s0`. A failing `chcon` stops setup with its error.
+Setup also labels its disposable smoke workspace, which it removes afterwards,
+and stages any opted-in host CA bundle as a private `0400` copy in a labeled
+temporary directory for `build-ca` image build secrets without relabeling the
+operator's CA file. It never lists or labels an operator workspace, and
+host-sandbox control directories (`machine.json`, `preferences.json`,
+`shared/mirrors/`, `shared/acl/`, `shared/toolchains/`, and `shared/.agents`)
+remain excluded from writable state mounts. `container_file_t` is
 a customizable type in the targeted policy, so a plain `restorecon` keeps the
 labels. Rerun setup after `restorecon -F` or a forced relabel of the operating
 system has reset them; launches stop with that guidance until then. Setup
@@ -463,14 +475,16 @@ installation code requires write protection, while credential/state directories
 and managed releases retain their private permission checks. Invalid ownership
 or inaccessible existing roots are diagnosed before maintenance confirmation.
 
-Three private caller-owned Rovo Dev state directories are used and never copied
+Two private caller-owned Rovo Dev state directories are used and never copied
 into the image: `.rovodev` (configuration home, overridable with
-`HULL_OPAL_CONFIG_DIR`), `.config/acli` (ACLI configuration and account data),
-and `.local/share/acli` (the downloaded Rovo Dev plugin runtime, mounted
-read/write without `noexec`). `HULL_OPAL_STATE_DIR` selects an isolated private
-home and conflicts with `HULL_OPAL_CONFIG_DIR`. Because `agent/profile.json`
-sets `native.private_shared_dirs: true`, setup checks both shared directories
-the same way as the configuration directory before any image work: caller-owned,
+`HULL_OPAL_CONFIG_DIR`) and `.config/acli` (ACLI configuration and account
+data). The downloaded Rovo Dev plugin runtime in `.local/share/acli` is not host
+state: the launcher keeps it in the native Linux guest cache, per project and
+state scope, mounted read/write without `noexec` (`native.cache_dirs` with
+`exec: true`). `HULL_OPAL_STATE_DIR` selects an isolated private home and
+conflicts with `HULL_OPAL_CONFIG_DIR`. Because `agent/profile.json` sets
+`native.private_shared_dirs: true`, setup checks the shared directory the same
+way as the configuration directory before any image work: caller-owned,
 readable/writable/traversable, denying all group/other permissions, and never a
 symbolic link. A refusal names the path and the reason: not a directory,
 another owner, missing access, or group/other permissions with the observed
