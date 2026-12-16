@@ -1,5 +1,30 @@
 # Repository Guidelines
 
+## Family workspace
+
+<!-- family-workspace:start -->
+The Hull repositories are developed as sibling checkouts in one workspace:
+`hull-core` (the reference), the six wrappers and the ten toolchain kits. The
+workspace root is not a Git repository: nothing kept there is versioned or
+safe from cleanup.
+
+- Family-wide OpenSpec changes and specs live in `hull-core/openspec/`, even
+  when a change touches every wrapper or kit. The root `openspec/` only points
+  there.
+- Artifacts with historical or shared value that cannot be a spec or change of
+  `hull-core` go to `hull-core/openspec/workspace-history/`, through a
+  `hull-core` commit.
+- Session scratch (logs, check scripts, test temporary directories, disposable
+  clones) goes under `.scratch/<topic>/` in the workspace root, never in a
+  repository or in a new directory at the root, and is removed once its
+  results are recorded.
+- An agent that delegates checks to subagents gives each one a prepared script
+  with its own scratch directory and log, and checks every report against its
+  log.
+- Write documentation in English, and talk with the user in Italian.
+- Commit and merge locally; push only when the user asks.
+<!-- family-workspace:end -->
+
 ## Project Structure & Module Organization
 
 `hull-opal` is a Podman wrapper for Atlassian Rovo Dev CLI. `hull-opal.sh` is
@@ -61,11 +86,50 @@ Real-engine modes are opt-in with `HULL_RUNTIME_TESTS=1` and require a supported
 same-host Unix rootless engine. Checks the session cannot run are recorded in
 `docs/validation.md`, not hidden.
 
-## Change workflow
+## Change workflow and validation environments
 
-A spike may run before or during design to answer one specific question; its
-question, environment, command and result belong in the change's `design.md`.
-During a change, run every check the session supports; record unavailable checks
-with their reason in `docs/validation.md`. After closure, host runner modes and
-operator account checks are follow-up. Write documentation and user-facing text
-in English.
+A change is validated and closed in the environment where it is developed:
+the session the work runs in. Once a change is applied, no task waits for
+another environment or for the operator: not the WSL host outside the
+session, a native Linux host, a Windows host, nor a real installation.
+
+- **Before the change starts:** while exploring, proposing or designing, a
+  spike may run on another environment to answer one specific question. The
+  design records the question, the environment, the command and the result.
+  A spike is never a task.
+- **During the change:** run every check the session supports. A check the
+  session cannot run, or one that fails because of the session's
+  environment, is recorded in `docs/validation.md` as unavailable in the
+  session, with its reason. It moves to the follow-up and does not block
+  closure. A failure caused by the change is fixed in the change.
+- **Choosing the checks:** in `hull-core`, a change runs what
+  `python3 -I tools/select-tests.py` prints for its files, and its record
+  keeps that output with its `map sha256`. A wrapper adoption runs the
+  checklist that `tools/propagate.py` prints for it, which covers only the
+  wrapper's own image, profile and tests; the reference's record is the
+  evidence for the shared tests that use only the fixture profiles.
+- **Parallel checks:** an agent that can start subagents runs independent
+  checks in parallel on a faster model: separate runner modes, unit runs in
+  different images, log summaries. It checks each report against the logs
+  before recording it, and the record names the checks that shared an
+  engine. A check that failed because of another suite on the same engine
+  runs again alone, and the record names both results. An agent without
+  subagents runs the checks itself, in parallel processes where the tools
+  allow.
+- **Test storage in a session:** `$HOME`, `/tmp` and `/var/tmp` are `noexec`
+  there. Point `HULL_TEST_TMPDIR` at a new directory on the workspace
+  mount, and remove it afterwards, or tests with stubs fail for the
+  session's reasons.
+- **After closure:** runs on other environments are follow-up verification:
+  runner modes on WSL and on the native Linux host, `tools/adoption-run.sh`,
+  `tools/windows-validate.ps1` on Windows PowerShell 5.1, sessions opened on
+  another host, and operator checks with real accounts. `tasks.md` lists
+  them as plain bullets under "Follow-up after closure", never as
+  checkboxes. `docs/validation.md` lists them as pending, then their
+  results. Host runner modes run once per release, the reference tag the
+  operator picks for the wrappers' next adoption; its runs cover the tags
+  since the previous release, whose host follow-ups resolve to it. A defect
+  they find opens a new change.
+
+`CLAUDE.md` imports this file for Claude Code and holds nothing else: edit
+only `AGENTS.md`.
