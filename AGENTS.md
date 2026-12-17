@@ -42,7 +42,7 @@ read-only global-skills opt-in. `agent/policies/default.json` is the exact stati
 `Containerfile` pins the architecture-specific ACLI artifact and its checksum.
 
 `network/`, `setup/`, `launcher/` and the shared tests are copied unchanged from
-`hull-core` at tag `hull-ref-18`. Never edit them here. `tests/test_reference_copy.py`
+`hull-core` at tag `hull-ref-19`. Never edit them here. `tests/test_reference_copy.py`
 holds the byte-identity manifest and `tests/test_alignment.py` checks that shared
 files contain no wrapper identifiers and that the thin entry, profile, agent part,
 help and image agree.
