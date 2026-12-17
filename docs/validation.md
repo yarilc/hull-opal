@@ -1,5 +1,37 @@
 # Validation record
 
+## Adoption of `hull-ref-19`: 2026-12-17
+
+**Adopted.** `hull-core` tag `hull-ref-19`, commit `7d06d4ec04ba8ab26c66ad04331ae48375f28502`, from `hull-ref-18`. `tools/propagate.py` copied 10 shared files: `launcher/engine/Containerfile`, `launcher/engine/storage.conf`, `network/qualify.py`, `setup/engine.py`, `setup/setup.py`, `setup/toolchains.py`, `tests/test_engine.py`, `tests/test_qualification.py`, `tests/test_setup.py` and `tests/test_toolchains.py`. The `tests/test_reference_copy.py` manifest moved to the tag, `README.md` and `docs/toolchains.md` were re-rendered from `hull-core`'s templates, and the tag references in `AGENTS.md` and `docs/network-contract.md` moved to `hull-ref-19`. The 13 commit-pinned record links of `docs/network-contract.md` were kept unchanged.
+
+**Evidence.** The [reference validation](https://github.com/yarilc/hull-core/blob/7d06d4ec04ba8ab26c66ad04331ae48375f28502/docs/validation.md#release-hull-ref-19-2026-12-17) holds the shared fixture unit results, Python 3.9 compilation and the packaging dry-run, and cites the macOS runtime evidence for the kernel-overlay engine. The adoption checklist used map SHA-256 `0b396a568f311178a932e50a7136dc31ba3e71730b98e8c822292a438e3e7bb4`.
+
+**Wrapper edits:**
+
+- `docs/setup.md` carries the reference's one-time image store rebuild, after its shared-store paragraph and before "The previous release is retained.": setup checks `.images/storage/overlay/.has-mount-program`, deletes an old-format store without image toolchains after consent, and otherwise stops with the steps for macOS and Windows (recreate the machine, restore, and rebuild the local images with their kits) and for native Linux (remove, rerun setup, add again).
+
+The plan's `migration:` lines are gone (`migration_notes()` returns `[]`).
+
+**Specs.** The archived change `2026-12-17-adopt-hull-ref-19` synced `session-container-engine`, `toolchain-library` and `container-setup` with `use-native-overlay-in-session-engine` and `rebuild-local-images-after-machine-recreation`. It added `Engine storage on kernel overlay`, `Old-format image store is refused`, `Restore reports local images lost with the machine`, `Setup deletes an empty old-format image store` and `Setup stops on an old-format store with image toolchains`; it updated `Local images on machine hosts are documented` to the reference's final text. The modified requirements start from this wrapper's own text and carry only the reference's edits.
+
+**Session.** Linux `aarch64`, Python 3.11.2, private `0700` workspace-mounted `HULL_TEST_TMPDIR` (on `fuseblk`; `/tmp` is `noexec`). One Claude Haiku sub-agent per wrapper ran the unit triad, `legacy-names.py`, `git diff --check`, the tagged render check and strict OpenSpec validation on the uncommitted adoption, each report checked against its log; none of them used the container engine. The serial runner probes and the packaging dry-run ran in the main session, on the session's TCP-connected Podman 6.2.0 engine.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 63 tests, none skipped. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| `bash tests/run-runtime.sh` modes `--setup-runtime`, `--qualification`, `--wrapper`, `default`, `--network` | Unavailable (exit `125`) because `localhost/hull-opal:latest` is absent and the localhost registry refused the connection. |
+| Reference renderer, `--check --target ../hull-opal --tag hull-ref-19` | Passed. |
+| `git diff --check` | Passed, against `main`, on the uncommitted adoption (untracked files included) and again on the adoption commit. |
+| Strict validation of `adopt-hull-ref-19` | Valid, with no warnings. |
+| `openspec validate --specs --strict` after the archive | No errors. 27 warnings in 11 of 17 specs, the same requirements and messages as on `main`: all for requirement text that already exceeded 500 characters. No added or modified requirement crosses the limit. |
+| CI-equivalent packaging dry-run at adoption commit `8f713315d7d027161ed210d3d55af49819b9ffd4` | Passed (`--source-repository yarilc/hull-opal`, `--source-revision 8f713315d7d027161ed210d3d55af49819b9ffd4`, `sha256sum -c SHA256SUMS` OK). `Verified hull-opal-v1.1.0.tar.gz and hull-opal-v1.1.0.zip (90 files): identical trees, manifest complete, --hull-version and --hull-help passed`. The temporary archives were removed. |
+
+Follow-up after closure:
+
+- On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh /Volumes/SSD1/Workspace/sandboxes/hull-opal hull-ref-18 hull-ref-19` (pending). It covers the runner modes that need the wrapper's image.
+- On each host where this wrapper is installed (pending): rerun `--hull-setup`, rebuild an old-format image store once as `docs/setup.md` describes, then open a Rovo Dev session with a library image and confirm that its engine runs on kernel overlay.
+
 ## Align documentation and shared OpenSpec baseline (`align-opal-docs-and-specs`, 2026-12-14)
 
 **Scope.** Aligned `hull-opal` with the five sibling wrappers (`hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz`, `hull-slate`) without modifying shared code, `agent/`, or the `hull-ref-17` (`6d60f4a`) manifest pin:
