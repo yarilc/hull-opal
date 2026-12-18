@@ -94,7 +94,7 @@ class WrapperTests(unittest.TestCase):
         # The opt-in is a core variable now: one line in the shared section, none from agent/help.txt.
         self.assertEqual(result.stdout.count('HULL_OPAL_AGENTS_DIR'), 1)
         self.assertIn('rovodev-account: as.atlassian.com, api.atlassian.com, api.statsig.com, '
-                      'mcp.atlassian.com', result.stdout)
+                      'mcp.atlassian.com, acli.atlassian.com', result.stdout)
         self.assertLess(result.stdout.index('HULL_OPAL_NETWORK'), result.stdout.index('HULL_OPAL_YOLO'))
         self.assertLess(result.stdout.index('HULL_OPAL_AGENTS_DIR'), result.stdout.index('HULL_OPAL_YOLO'))
         self.assertIn('Atlassian data', result.stdout)
@@ -313,24 +313,23 @@ class ProviderTests(WrapperTests):
                          [{'host': 'as.atlassian.com', 'port': 443},
                           {'host': 'api.atlassian.com', 'port': 443},
                           {'host': 'api.statsig.com', 'port': 443},
-                          {'host': 'mcp.atlassian.com', 'port': 443}])
+                          {'host': 'mcp.atlassian.com', 'port': 443},
+                          {'host': 'acli.atlassian.com', 'port': 443}])
         self.assertTrue(value['profiles']['rovodev-account']['disable_optional_traffic'])
 
     def test_undeclared_destination_is_not_in_the_shipped_policy(self):
         value = json.loads((ROOT / 'agent/policies/default.json').read_text())
         hosts = {(d['host'], d['port']) for d in value['profiles']['rovodev-account']['destinations']}
         self.assertEqual(hosts, {('as.atlassian.com', 443), ('api.atlassian.com', 443),
-                                 ('api.statsig.com', 443), ('mcp.atlassian.com', 443)})
+                                 ('api.statsig.com', 443), ('mcp.atlassian.com', 443),
+                                 ('acli.atlassian.com', 443)})
 
-    def test_old_three_host_policy_is_rejected_when_selected(self):
-        value = json.loads(self.policy.read_text())
-        value['revision'] = 'rovodev-2026-12-09-v2'
-        value['profiles']['rovodev-account']['destinations'] = [
-            {'host': 'as.atlassian.com', 'port': 443},
-            {'host': 'api.atlassian.com', 'port': 443},
-            {'host': 'api.statsig.com', 'port': 443},
-        ]
-        self.policy.write_text(json.dumps(value))
+    def test_old_three_and_four_host_policies_are_rejected_when_selected(self):
+        shipped = json.loads(self.policy.read_text())
+        earlier = [{'host': 'as.atlassian.com', 'port': 443},
+                   {'host': 'api.atlassian.com', 'port': 443},
+                   {'host': 'api.statsig.com', 'port': 443},
+                   {'host': 'mcp.atlassian.com', 'port': 443}]
         # The shared synthetic control helper only records arguments. Install a
         # variant that applies the copied host-side validator to the selected
         # policy, so this checks the wrapper's real preflight gate.
@@ -347,11 +346,21 @@ if '--policy' in args:
         sys.exit(1)
 print('fixture-policy')
 ''')
-        result = self.run_provider('rovodev-account')
-        self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn('network policy preflight failed', result.stderr)
-        self.assertIn('required authentication hosts', result.stderr)
-        self.assertFalse([c for c in self.calls() if c[0] == 'create'])
+        # rovodev-2026-12-09-v2 had three hosts; rovodev-2026-12-09-v3 added the
+        # MCP host but lacked the plugin download host acli.atlassian.com.
+        for revision, destinations in (('rovodev-2026-12-09-v2', earlier[:3]),
+                                       ('rovodev-2026-12-09-v3', earlier)):
+            with self.subTest(revision=revision):
+                value = json.loads(json.dumps(shipped))
+                value['revision'] = revision
+                value['profiles']['rovodev-account']['destinations'] = destinations
+                self.policy.write_text(json.dumps(value))
+                self.log.unlink(missing_ok=True)
+                result = self.run_provider('rovodev-account')
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn('network policy preflight failed', result.stderr)
+                self.assertIn('required authentication hosts', result.stderr)
+                self.assertFalse([c for c in self.calls() if c[0] == 'create'])
 
     def test_provider_yolo_flag_follows_the_run_subcommand(self):
         self.require_proxy_socket()

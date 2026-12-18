@@ -75,8 +75,8 @@ and the ephemeral guest-scratch `/hull-home` remain `noexec`. The shared core
 mounts global skills only when `HULL_OPAL_AGENTS_DIR` is exactly `1`, and always
 read-only.
 Provider mode admits exactly `as.atlassian.com:443`, `api.atlassian.com:443`,
-`api.statsig.com:443` and `mcp.atlassian.com:443` and never falls back to
-unrestricted networking.
+`api.statsig.com:443`, `mcp.atlassian.com:443` and `acli.atlassian.com:443` (the
+Rovo Dev plugin download) and never falls back to unrestricted networking.
 A missing or dynamic destination stops the launch for an explicit policy
 decision. Authenticated checks belong to separately authorized operator
 verification and never enter synthetic tests.

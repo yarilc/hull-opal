@@ -36,8 +36,9 @@ inside the Linux Podman Machine.
 Basic setup selects `provider` mode and the `account` authentication method
 (`hull-opal auth login`, which runs `acli rovodev auth login`), selecting the
 protected `rovodev-account` profile with exactly these HTTPS destinations:
-`as.atlassian.com:443`, `api.atlassian.com:443`, `api.statsig.com:443` and
-`mcp.atlassian.com:443`. The setup plan names the provider profile used for
+`as.atlassian.com:443`, `api.atlassian.com:443`, `api.statsig.com:443`,
+`mcp.atlassian.com:443` and `acli.atlassian.com:443` (the Rovo Dev plugin
+download). The setup plan names the provider profile used for
 remote inference. For the destinations allowed by the profile, see the README
 and [docs/rovo-dev.md](rovo-dev.md). Setup never asks for credentials;
 real-account verification is operator follow-up and requires separate
