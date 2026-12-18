@@ -29,6 +29,7 @@
 | `bash -n hull-opal.sh agent/launcher.sh tools/spike-rovo-dev.sh` | Passed. |
 | `git diff --check` | Passed. The untracked change artifacts have no trailing whitespace or CR; the first scan reported every line because its `grep -E` pattern read `\r` as a literal `r`, and a PCRE rescan found nothing. |
 | `openspec validate allow-opal-acli-plugin-download --strict` | Valid. The modified requirement text is 461 characters. |
+| `openspec validate --specs --strict` after the archive and sync | No errors. 27 warnings in 11 of 17 specs, the same specs and counts as on `main`, all for requirement text that already exceeded 500 characters; `rovo-dev-wrapper` passes. |
 | CI-equivalent packaging dry-run on the working tree (`.github/workflows/ci.yml` steps) | Passed: `--check-version` (`hull-opal 1.1.0`), `--report-smoke` (no `release-smoke.json`, informational), `--output-dir`, `sha256sum -c SHA256SUMS`, and `--verify-archives`: `Verified hull-opal-v1.1.0.tar.gz and hull-opal-v1.1.0.zip (90 files): identical trees, manifest complete, --hull-version and --hull-help passed`. The offline link check covers the edited guides. |
 
 Unavailable in this session:
