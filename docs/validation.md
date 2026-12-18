@@ -1,5 +1,49 @@
 # Validation record
 
+## Change: allow-opal-acli-plugin-download (2026-12-18)
+
+**Why.** An operator's first provider session in a new project on Windows failed with `Downloading new Rovo Dev version...` and `error while fetching plugin details`, after four `policy-denied` attempts to reach `acli.atlassian.com:443`. Since `hull-ref-18`, the plugin runtime lives in the executable guest cache of each project and state scope, so every new project starts with an empty cache, and the four-host policy did not admit the package host. This was the outcome of the pending `hull-ref-18` follow-up below.
+
+**Policy.** The shipped `rovodev-account` profile and protected policy now admit exactly `as.atlassian.com:443`, `api.atlassian.com:443`, `api.statsig.com:443`, `mcp.atlassian.com:443` and `acli.atlassian.com:443`. The revision advanced to `rovodev-2026-12-18-v4`; its identity, from the shared helper `network/policy.py` (`revision()`), is `rovodev-2026-12-18-v4 0b5c9b4b95e5208acc67695fa12911535a9b23df922c6e19f38500b36b7ada21`. The previous identity `rovodev-2026-12-09-v3 df98abccc7f65cdea4cf318888e0edbf02751e5010f8519a7b79175a61da4904` matches the operator's failing session. A protected policy carried forward from the four-host or three-host release now fails validation before the application starts.
+
+**Spike evidence.** The change's `design.md` (change `allow-opal-acli-plugin-download`, archived under `openspec/changes/archive/`) records the plugin download spike of 2026-12-18 on WSL2 x86_64 with the pinned ACLI `1.3.42-stable` (digest checked), a disposable home and a synthetic login. ACLI asked `api.atlassian.com/acli/api/v1/plugin/rovodev` for the plugin version without credentials and downloaded `rovodev.zip` (198,471,124 bytes, plugin `202612.18.1`) from `acli.atlassian.com` without credentials or redirect. No further host was needed. With the four-host policy the run reproduced the operator's error; with `acli.atlassian.com:443` admitted, the cold download took 79 s. ACLI checks for a new plugin at most about once an hour, and falls back to a cached runtime when the check or the download fails. Real-account traffic was not observed.
+
+**Session.** Linux `x86_64` (WSL2, kernel 6.18.58.1), Python 3.11.2, rootless Podman 6.2.0 server reached over TCP (`tcp://127.0.0.1:2375`). `HULL_TEST_TMPDIR` pointed at private `0700` directories under `/hull-scratch`, the session's native executable scratch, because the workspace mount here (`9p`, `drvfs`) does not enforce file modes. A first host run of `tests.test_wrapper` with `HULL_TEST_TMPDIR` on the workspace mount failed 34 subtests and one error with `state directory must be private ... (chmod 700; use native Linux storage if permissions are not enforced)`, which is the session's storage, not this change; the same suite passed in full on `/hull-scratch`. Parallel Claude Haiku sub-agents ran seven check groups from prepared scripts, each with its own scratch directory and log, and every report was checked against its log. The Docgen unit run and the ShellCheck container shared the engine at the same time; neither failed.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest tests.test_rovo_policy` | Passed: 8 tests. The five exact pairs are accepted in order; the three-host `rovodev-2026-12-09-v2` and four-host `rovodev-2026-12-09-v3` destination sets fail with `required authentication hosts`; ports 80 and 8443 fail on `api.atlassian.com` and `acli.atlassian.com`; undeclared, wildcard, IP and fallback cases are still rejected. |
+| `python3 -B -m unittest tests.test_wrapper`, session host | Passed: 22 tests, none skipped. The provider cases, including the two YOLO cases that earlier sessions skipped, run here because the synthetic proxy socket binds; the stale-policy preflight rejects both the `v2` and the `v3` policy before any application container is created. |
+| `python3 -B -m unittest tests.test_wrapper`, `localhost/docgen:1.0.0` | Passed: 22 tests (Python 3.12.3, as root, `--network=none`, checkout mounted read-only, `HULL_TEST_TMPDIR` on the container's root filesystem). |
+| `python3 -B -m unittest tests.test_alignment` | Passed: 31 tests. |
+| `python3 -B -m unittest tests.test_agent_profile` | Passed: 27 tests, none skipped (`test_protected_path_and_writable_overlap` runs on native storage). |
+| `python3 -B -m unittest tests.test_reference_copy` | Passed: 5 tests; shared files stay byte-identical to `hull-ref-19`. |
+| `python3 -B -m unittest tests.test_image_pins` | Passed: 2 tests; `tested.cli` still names the pinned `1.3.42-stable`. |
+| `python3 -B -m unittest tests.test_network_policy` | Passed: 17 tests. |
+| `python3 -B -m unittest tests.test_tls_proxy` | Passed: 13 tests. |
+| `python3 -B -m unittest tests.test_setup_wrapper` | Passed: 13 tests. |
+| `render_docs.py --target ../hull-opal --tag hull-ref-19 --check`, from a `git archive` of `hull-ref-19` (`7d06d4e`) | Passed. Rendering changed only `README.md` and `help/main.txt`. |
+| `bash hull-opal.sh --hull-help` | Lists `rovodev-account: as.atlassian.com, api.atlassian.com, api.statsig.com, mcp.atlassian.com, acli.atlassian.com`. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| `bash ../hull-core/tools/shellcheck.sh .` | Passed (the pinned ShellCheck image was pulled by the session engine). |
+| `bash -n hull-opal.sh agent/launcher.sh tools/spike-rovo-dev.sh` | Passed. |
+| `git diff --check` | Passed. The untracked change artifacts have no trailing whitespace or CR; the first scan reported every line because its `grep -E` pattern read `\r` as a literal `r`, and a PCRE rescan found nothing. |
+| `openspec validate allow-opal-acli-plugin-download --strict` | Valid. The modified requirement text is 461 characters. |
+| CI-equivalent packaging dry-run on the working tree (`.github/workflows/ci.yml` steps) | Passed: `--check-version` (`hull-opal 1.1.0`), `--report-smoke` (no `release-smoke.json`, informational), `--output-dir`, `sha256sum -c SHA256SUMS`, and `--verify-archives`: `Verified hull-opal-v1.1.0.tar.gz and hull-opal-v1.1.0.zip (90 files): identical trees, manifest complete, --hull-version and --hull-help passed`. The offline link check covers the edited guides. |
+
+Unavailable in this session:
+
+- `bash tests/run-runtime.sh --qualification` and `--network`, and `./hull-opal.sh --hull-qualify`: `localhost/hull-opal` is not in the engine's image store, and the only engine is the TCP service, which the wrapper refuses. Qualification of the new policy identity therefore moves to follow-up.
+- Authenticated Rovo Dev use with a real account remains separately authorized operator verification.
+
+Follow-up after closure:
+
+- On the Windows host (smoke test passed 2026-12-18; two checks pending): rerun setup from the updated checkout, so the managed installation activates `rovodev-2026-12-18-v4` and qualifies its identity. Then start a provider session in a project with an empty plugin cache, confirm that the plugin downloads into the guest cache and that `--hull-netlog` shows `acli.atlassian.com:443` allowed, and confirm that a second session reuses the cache.
+  - Operator smoke test (2026-12-18, Windows Podman Machine, real account): the managed installation reported `status=locally-qualified` with `policy=rovodev-2026-12-18-v4 0b5c9b4b95e5208acc67695fa12911535a9b23df922c6e19f38500b36b7ada21`. A provider session in a project with an empty plugin cache printed `Downloading new Rovo Dev version...`, then the Rovo Dev session started and ended normally with its `--restore` hint. The sanitized egress diagnostics listed one `policy-denied` connection to `raw.githubusercontent.com:443` and the closing `transport-closed` record, and no denial for an Atlassian host. The plugin `202612.18.1` names that host in its bundled `genai_prices` package (optional price data refresh) and `git-ai` binary (self-update through `install.sh`). The caller was not identified; the destination stays denied as optional traffic, like Sentry.
+  - Pending: the `--hull-netlog` record for `acli.atlassian.com:443` and a second session that reuses the cache without a download.
+- On WSL or the native Linux host (pending): `bash tests/run-runtime.sh --qualification` and `bash tests/run-runtime.sh --network` with the wrapper image, against the new policy identity.
+- With separate operator authorization (pending): authenticated Rovo Dev use in provider mode.
+
 ## Adoption of `hull-ref-19`: 2026-12-17
 
 **Adopted.** `hull-core` tag `hull-ref-19`, commit `7d06d4ec04ba8ab26c66ad04331ae48375f28502`, from `hull-ref-18`. `tools/propagate.py` copied 10 shared files: `launcher/engine/Containerfile`, `launcher/engine/storage.conf`, `network/qualify.py`, `setup/engine.py`, `setup/setup.py`, `setup/toolchains.py`, `tests/test_engine.py`, `tests/test_qualification.py`, `tests/test_setup.py` and `tests/test_toolchains.py`. The `tests/test_reference_copy.py` manifest moved to the tag, `README.md` and `docs/toolchains.md` were re-rendered from `hull-core`'s templates, and the tag references in `AGENTS.md` and `docs/network-contract.md` moved to `hull-ref-19`. The 13 commit-pinned record links of `docs/network-contract.md` were kept unchanged.
@@ -92,6 +136,7 @@ Follow-up after closure:
 
 - On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh ../hull-opal hull-ref-17 hull-ref-18` (pending). It covers the runner modes that need the wrapper's image.
 - On a real host (pending): open a shared-state and an isolated-state Rovo Dev session, and confirm `/hull-cache`, `/hull-scratch`, the guest-scratch `/hull-home`, the plugin runtime downloaded again into the executable guest cache, `HULL_OPAL_AGENTS_DIR=1` and `--hull-cache list`.
+  - Plugin download (failed, 2026-12-18): an operator's first provider session in a new project on Windows could not download the plugin into the guest cache, because the four-host policy denied `acli.atlassian.com:443`. Fixed by `allow-opal-acli-plugin-download` (see its record above); a provider session with the new policy is that change's follow-up. The other items stay pending.
 
 ## Adoption of `hull-ref-17`: 2026-12-14
 
