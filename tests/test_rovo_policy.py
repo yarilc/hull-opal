@@ -27,11 +27,12 @@ class RovoPolicyTests(unittest.TestCase):
             {'host': 'api.atlassian.com', 'port': 443},
             {'host': 'api.statsig.com', 'port': 443},
             {'host': 'mcp.atlassian.com', 'port': 443},
+            {'host': 'acli.atlassian.com', 'port': 443},
         ])
         self.assertEqual(
             {(d['host'], d['port']) for d in profile['destinations']},
             {('as.atlassian.com', 443), ('api.atlassian.com', 443), ('api.statsig.com', 443),
-             ('mcp.atlassian.com', 443)})
+             ('mcp.atlassian.com', 443), ('acli.atlassian.com', 443)})
         self.assertEqual(profile['authentication'], 'account')
         self.assertTrue(profile['disable_optional_traffic'])
         self.assertEqual(set(self.rules['methods']), {'account'})
@@ -49,12 +50,14 @@ class RovoPolicyTests(unittest.TestCase):
             self.validate(value)
 
     def test_different_port_is_rejected(self):
-        for port in (80, 8443):
-            with self.subTest(port=port):
-                value = copy.deepcopy(self.value)
-                value['profiles']['rovodev-account']['destinations'][1]['port'] = port
-                with self.assertRaisesRegex(policy.PolicyError, 'non-HTTPS port'):
-                    self.validate(value)
+        # Index 1 is api.atlassian.com; index 4 is the plugin download host acli.atlassian.com.
+        for index in (1, 4):
+            for port in (80, 8443):
+                with self.subTest(index=index, port=port):
+                    value = copy.deepcopy(self.value)
+                    value['profiles']['rovodev-account']['destinations'][index]['port'] = port
+                    with self.assertRaisesRegex(policy.PolicyError, 'non-HTTPS port'):
+                        self.validate(value)
 
     def test_old_three_host_policy_is_rejected(self):
         value = copy.deepcopy(self.value)
@@ -62,6 +65,19 @@ class RovoPolicyTests(unittest.TestCase):
             {'host': 'as.atlassian.com', 'port': 443},
             {'host': 'api.atlassian.com', 'port': 443},
             {'host': 'api.statsig.com', 'port': 443},
+        ]
+        with self.assertRaisesRegex(policy.PolicyError, 'required authentication hosts'):
+            self.validate(value)
+
+    def test_old_four_host_policy_is_rejected(self):
+        # rovodev-2026-12-09-v3 lacked the plugin download host acli.atlassian.com.
+        value = copy.deepcopy(self.value)
+        value['revision'] = 'rovodev-2026-12-09-v3'
+        value['profiles']['rovodev-account']['destinations'] = [
+            {'host': 'as.atlassian.com', 'port': 443},
+            {'host': 'api.atlassian.com', 'port': 443},
+            {'host': 'api.statsig.com', 'port': 443},
+            {'host': 'mcp.atlassian.com', 'port': 443},
         ]
         with self.assertRaisesRegex(policy.PolicyError, 'required authentication hosts'):
             self.validate(value)

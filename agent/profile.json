@@ -31,7 +31,8 @@
     "account": {
       "description": "reuses Rovo Dev account login through ACLI",
       "policy_profile": "rovodev-account",
-      "hosts": ["as.atlassian.com", "api.atlassian.com", "api.statsig.com", "mcp.atlassian.com"],
+      "hosts": ["as.atlassian.com", "api.atlassian.com", "api.statsig.com", "mcp.atlassian.com",
+                "acli.atlassian.com"],
       "login_args": ["auth", "login"]
     }
   }
