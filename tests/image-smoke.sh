@@ -67,12 +67,14 @@ case $(uname -m) in
     aarch64) expected='aarch64' ;;
     *) printf 'unsupported image architecture: %s\n' "$(uname -m)" >&2; exit 1 ;;
 esac
-file /usr/local/bin/acli | grep -qi "$expected"
+acli_file=$(file /usr/local/bin/acli)
+grep -qi "$expected" <<< "$acli_file"
 linkage=$(ldd /usr/local/bin/acli 2>&1 || true)
 grep -qi 'not a dynamic executable' <<< "$linkage"
 
 # Shared isolation: read-only root and noexec temporary storage in every mode.
-findmnt --noheadings --output OPTIONS --target / | grep -Eq '(^|,)ro(,|$)'
+root_options=$(findmnt --noheadings --output OPTIONS --target /)
+grep -Eq '(^|,)ro(,|$)' <<< "$root_options"
 for path in /tmp /run /var/tmp /hull-home; do
     options=$(findmnt --noheadings --output OPTIONS --target "$path")
     for flag in nosuid nodev noexec; do
