@@ -1,5 +1,53 @@
 # Validation record
 
+## Adoption of `hull-ref-20`: 2026-12-19
+
+**Adopted.** `hull-core` tag `hull-ref-20`, commit `1c2859840711160633d319274258df359e025ba0`, from `hull-ref-19`. `tools/propagate.py` copied 15 shared files: `.github/scripts/package_release.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `launcher/engine/Containerfile`, `network/Containerfile`, `network/README.md`, `network/control.py`, `network/guard-build.Containerfile`, `tests/test_alignment.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_platform.py`, `tests/test_release_packaging.py`, `tests/test_setup.py` and `.github/scripts/privacy.py`. The privacy gate `.github/scripts/privacy.py` is new in this wrapper. The `tests/test_reference_copy.py` manifest moved to the tag, `README.md` was re-rendered from `hull-core`'s templates, and the tag references in `AGENTS.md` and `docs/network-contract.md` moved to `hull-ref-20`. The 39 commit-pinned record links of `docs/network-contract.md` were kept unchanged.
+
+**Evidence.** The [reference validation](https://github.com/yarilc/hull-core/blob/1c2859840711160633d319274258df359e025ba0/docs/validation.md#release-hull-ref-20-2026-12-19) lists the changes the tag carries and holds the reference's checks of the shared files, with its runner modes. The adoption checklist used map SHA-256 `8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`.
+
+**Wrapper edits.** None. The two `AGENTS.md` lines that name `.github/scripts/privacy.py` belong to the family block, and they are correct now that the file exists. `migration_notes()` returns `[]`.
+
+**Specs.** The archived change `2026-12-19-adopt-hull-ref-20` synced `network-egress` with `fix-non-dumpable-guard-tests`. In "Restricted sessions run the application under a confined init", the waiting guard is non-dumpable, and the "Confined supervisor" scenario adds that the application cannot list the waiting guard's descriptors or open its memory. The block starts from this wrapper's text, which already carried the reference's wording, and keeps every scenario.
+
+**Session.** Linux `aarch64`, Python 3.11.2, private `0700` workspace-mounted `HULL_TEST_TMPDIR` (`/tmp` is `noexec`). One Claude Haiku subagent ran a prepared script with its own log: the unit triad, `legacy-names.py`, `git diff --check`, the tagged render check, `openspec validate --specs --strict` against `main`'s warnings, the packaging dry-run at the adoption commit and the privacy check of the branch. Its report was checked against its log, and none of these checks used the container engine.
+
+The runner modes ran serially in the main session, on the session's TCP-connected Podman 6.2.0 engine, by the method of the reference's "Release `hull-ref-20`" record:
+
+- `--hull-build` refuses a TCP engine, so `localhost/hull-opal:latest` was built with `podman build --format docker` and the launcher's `build-inputs-hash` label `7126a9061ea7b2e30c0b92d02a24fbc5ecf0aa171e2dde47ebd4c2ae4996a604`: image `87992c444072e658ca35f8bb3174c6c885c6fffb2808d422fe65afcb1d678a99`, `arm64`. The guard toolchain `localhost/hull-opal-guard-toolchain:development` was built from `network/guard-build.Containerfile` on Alpine 3.25.1: image `4dcdcb7b36995d7e7bf69f8de738ec627599fac002081496fe102d461f7c0964`.
+- A scratch copy of `tests/run-runtime.sh` ran from the checkout's absolute path and as the engine user (`--user 1000:1000`), because the session UID 501 cannot write the engine-owned test volume. No other line changed.
+- A sampler counted the running containers every second. No run had more than two: the runner and one test container.
+
+**Failures not caused by the adoption.** The runner modes found three defects in this wrapper or its runtime tests. Each failure below also fails on a worktree of `main` (`554cba2`, before the adoption) with the same runtime image: the adoption changes no image input and no wrapper test. For the setup case on `main`, its proxy base `docker.io/library/python@sha256:94a8fee35252d06ab75856f15f12c7bae67b10e8a6da93c7fded82b2610926cd` was pulled first.
+
+- `hull-opal --version` exits 1, because ACLI `1.3.42-stable` asks for Atlassian authentication ("to get started, authenticate your Atlassian account").
+- The runtime image sets `HULL_OPAL_CONFIG_DIR=/hull-home/.rovodev`, and `tests/run-runtime.sh` runs the tests in that image. `test_runtime.py` passes the variable on to the wrapper, so the engine looks for `/hull-home/.rovodev` on the host (`statfs /hull-home/.rovodev: no such file or directory`).
+- `test_owned_cleanup_leaves_no_session` expects `podman ps --all` to list no container, but it lists the runner's own container.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 63 tests, none skipped. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| `bash tests/run-runtime.sh --setup-runtime`, `test_unrestricted_fresh_setup_and_shell` | Failed, not caused by the adoption. Both setups and `--hull-shell` passed, then the relocated command's `--version` exited 1 on ACLI's authentication request. |
+| `bash tests/run-runtime.sh --qualification`, 50 of 56 cases | Passed, none skipped: the 48 `QualificationContracts` cases, and `test_ordinary_report_check_interruption_preserves_shutdown_budget` and `test_record_publication_is_atomic_and_refuses_unsafe_paths`, the two `QualificationRuntime` cases the reference ran. |
+| `bash tests/run-runtime.sh --wrapper` | Passed: 22 tests, none skipped. |
+| `bash tests/run-runtime.sh`, the 8 `RuntimeTests` cases of the mode | Failed, not caused by the adoption: all 8 failed. Seven stopped at `statfs /hull-home/.rovodev`, and `test_owned_cleanup_leaves_no_session` listed the runner's container. A diagnostic run added `--env HULL_OPAL_CONFIG_DIR=` to the scratch runner, and 5 cases passed. `test_unauthenticated_version_and_argument_boundaries` and `test_both_state_modes` failed on ACLI's authentication request, and `test_owned_cleanup_leaves_no_session` again listed the runner. |
+| `bash tests/run-runtime.sh --network`, the 2 `NetworkRuntimeTests` cases of the mode | `test_provider_mode_without_prepared_policy_stops_before_application` and `test_undeclared_destination_has_no_unrestricted_fallback` passed. |
+| Unavailable in the session | The other `--setup-runtime` case (`test_fresh_provider_new_terminal_rerun_offline_and_failed_update`) and the other six `QualificationRuntime` cases of `--qualification`. They need at least three containers at once, and the session runs at most two: the restricted setup's qualification, and the qualification peer and probe beside the runner. |
+| Reference renderer, `--check --target ../hull-opal --tag hull-ref-20` | Passed. |
+| `git diff --check` | Passed, between `main` and the adoption commit, and on the working tree. |
+| Strict validation of `adopt-hull-ref-20` | Valid, with no warnings. The archive's proposal check warned that the Why section exceeded 1000 characters, and it was shortened to 745 characters before the commit. |
+| `openspec validate --specs --strict` after the archive | No errors. 27 warnings in 11 of 17 specs, the same requirements and messages as on `main`: all for requirement text that already exceeded 500 characters. |
+| CI-equivalent packaging dry-run at adoption commit `cc33b8e7c6889d5df94507b4cb3911d401c480cc` | Passed (`--source-repository yarilc/hull-opal`, `--source-revision cc33b8e7c6889d5df94507b4cb3911d401c480cc`, `SOURCE_DATE_EPOCH=1797715841`, `sha256sum -c SHA256SUMS` OK). `Verified hull-opal-v1.1.0.tar.gz and hull-opal-v1.1.0.zip (90 files): identical trees, manifest complete, --hull-version and --hull-help passed`. The temporary archives were removed. |
+| `python3 -I .github/scripts/privacy.py check --ref refs/heads/adopt-hull-ref-20` | Passed. |
+
+Follow-up after closure:
+
+- Push this adoption only after the reference's push gate holds: the recheck of the proxy base at or after 2026-12-20T23:07:22Z (pending). If the recheck fails, the adoption is repeated with the corrected reference, as `hull-core`'s "Release `hull-ref-20`" record describes.
+- Open a `hull-opal` change that fixes the three defects above, then rerun `--setup-runtime` and the default mode (pending).
+- On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh ../hull-opal hull-ref-19 hull-ref-20` (pending). It runs the runner modes in full, including those unavailable here.
+- On each host where this wrapper is installed (pending): rerun `--hull-setup`, because the proxy, engine and guard images change, then confirm restricted qualification.
+
 ## Change: allow-opal-acli-plugin-download (2026-12-18)
 
 **Why.** An operator's first provider session in a new project on Windows failed with `Downloading new Rovo Dev version...` and `error while fetching plugin details`, after four `policy-denied` attempts to reach `acli.atlassian.com:443`. Since `hull-ref-18`, the plugin runtime lives in the executable guest cache of each project and state scope, so every new project starts with an empty cache, and the four-host policy did not admit the package host. This was the outcome of the pending `hull-ref-18` follow-up below.
