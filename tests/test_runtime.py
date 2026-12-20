@@ -45,7 +45,7 @@ class RuntimeTests(unittest.TestCase):
     def test_unauthenticated_version_and_argument_boundaries(self):
         result = self.run_app('--version')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('1.3.42', result.stdout)
+        self.assertIn('1.3.43', result.stdout)
         result = self.run_app('--help', 'argument with spaces')
         self.assertEqual(result.returncode, 0, result.stderr)
 

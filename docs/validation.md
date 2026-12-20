@@ -1,5 +1,56 @@
 # Validation record
 
+## Agent CLI update (2026-12-20)
+
+One update check at 2026-12-20T01:29Z covered the six agent CLIs of the family,
+under the admission policy in `hull-core` `docs/propagation.md` ("Updating pinned
+upstream inputs"). This record holds this wrapper's input. OpenCode
+(`hull-slate`) and Antigravity (`hull-cobalt`) were held: each has a younger
+release under 36 hours whose fixes may touch the candidate.
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| ACLI | `1.3.42-stable` | `1.3.43-stable` (12-17T03:19Z, artifact `Last-Modified`; the floating `latest` serves it) | none | admit `1.3.43-stable` | none |
+
+- **Review:** Atlassian publishes no notes for this release. The family-wide
+  check of 2026-12-18 held it until this wrapper's own comparison admitted it
+  ("Family-wide update check" in `hull-core` `docs/validation.md`).
+- **Startup spike:** `bash tools/spike-rovo-dev.sh --observe-startup` ran with
+  both `linux-arm64` binaries (`HULL_SPIKE_ACLI_BIN`). The version, startup and
+  `rovodev`, `auth`, `login` and `config` help results are identical. The root
+  help adds one notice: the Teamwork Graph CLI (`twg`) is now Atlassian's
+  recommended CLI, and ACLI will be deprecated later, with timelines announced
+  in advance.
+- **Static inventory:** `1.3.43-stable` adds `teamwork-graph.atlassian.com`
+  and `ecosystem.atlassian.net`. Rovo Dev does not use them and the profile does
+  not allow them; the policy revision stays `rovodev-2026-12-18-v4`.
+- **Checksums:** both new archives were hashed after download. The
+  `1.3.42-stable` archives from the same URLs still match the previous pins.
+
+- **Session checks** (Linux `aarch64`, Python 3.11.2, session engine Podman
+  6.2.0): The modules `test_image_pins`, `test_agent_profile`,
+  `test_network_policy`, `test_alignment`, `test_reference_copy`,
+  `test_release_packaging`, `test_wrapper` and `test_setup_wrapper` ran 145
+  tests, all passed, on the branch and on `main`. The first branch run failed
+  three of them: the new `tested.cli` text was longer than the policy's
+  120-character limit. The text was shortened before the commit, and the rerun
+  passed. The runtime test modules compile. `git diff --check`, the legacy-name
+  check and the branch privacy check passed.
+- **Image build:** `podman build --pull=never` from the pinned base built image
+  `800edfbe6f59` at the first pin commit, whose `Containerfile` is the final one. In a container with no network, a read-only root, all
+  capabilities dropped and user 1000, the CLI reported `acli version 1.3.43-stable`.
+- **Packaging:** the release packaging dry-run and `--verify-archives` passed
+  at the record commit.
+- **Unavailable in the session:** the runner modes, which need a protected
+  installation, the guard and more than two containers.
+
+Follow-up after closure:
+
+- On each host, rebuild with `HULL_OPAL_MAINTENANCE=1 --hull-build` and rerun
+  `--hull-setup`, because the runtime image identity changes.
+- A provider session with a real account, separately authorized by the
+  operator.
+
 ## Adoption of `hull-ref-20`: 2026-12-19
 
 **Adopted.** `hull-core` tag `hull-ref-20`, commit `1c2859840711160633d319274258df359e025ba0`, from `hull-ref-19`. `tools/propagate.py` copied 15 shared files: `.github/scripts/package_release.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `launcher/engine/Containerfile`, `network/Containerfile`, `network/README.md`, `network/control.py`, `network/guard-build.Containerfile`, `tests/test_alignment.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_platform.py`, `tests/test_release_packaging.py`, `tests/test_setup.py` and `.github/scripts/privacy.py`. The privacy gate `.github/scripts/privacy.py` is new in this wrapper. The `tests/test_reference_copy.py` manifest moved to the tag, `README.md` was re-rendered from `hull-core`'s templates, and the tag references in `AGENTS.md` and `docs/network-contract.md` moved to `hull-ref-20`. The 39 commit-pinned record links of `docs/network-contract.md` were kept unchanged.
