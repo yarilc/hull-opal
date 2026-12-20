@@ -1,5 +1,19 @@
 # Validation record
 
+## Tests read the agent CLI pin (2026-12-20)
+
+The version assertions read the `Containerfile` pin `1.3.43-stable`. The 82 host unit tests
+passed on `main`, the change branch, and a disposable copy with pin
+`1.3.44-stable`. The runtime expectations matched the version evidence and the
+changed Python modules passed `py_compile`. Both release archives passed
+the packaging dry-run, checksum and extracted-tree checks. The legacy
+name scan and branch diff check passed.
+
+Pending after the next product release: the default runtime mode via
+`tools/adoption-run.sh` on WSL or the native Linux host. The session
+had a TCP Podman service and lacked the wrapper runtime image. See the
+[family validation record](https://github.com/yarilc/hull-core/blob/b598dc2b46b721ca6600df147e8d2928caafa777/docs/validation.md#change-define-two-cycle-process-2026-12-20).
+
 ## Agent CLI update (2026-12-20)
 
 One update check at 2026-12-20T01:29Z covered the six agent CLIs of the family,
