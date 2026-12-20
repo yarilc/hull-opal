@@ -2,7 +2,7 @@
 # procedure (docs/validation.md): ACLI_VERSION must equal the version recorded
 # in agent/policies/default.json `tested.cli`. The floating `latest` URL is
 # never used here; each architecture has a versioned artifact and digest.
-FROM docker.io/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+FROM docker.io/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 ARG TARGETARCH
 ARG ACLI_VERSION=1.3.43-stable
