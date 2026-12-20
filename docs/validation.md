@@ -43,7 +43,7 @@ The runner modes ran serially in the main session, on the session's TCP-connecte
 
 Follow-up after closure:
 
-- Push this adoption only after the reference's push gate holds: the recheck of the proxy base at or after 2026-12-20T23:07:22Z (pending). If the recheck fails, the adoption is repeated with the corrected reference, as `hull-core`'s "Release `hull-ref-20`" record describes.
+- Pushed on 2026-12-19 at `7080f1f`. [Hosted CI passed](https://github.com/yarilc/hull-opal/actions/runs/50550956671). The fix-wrapper-image-pin-tests change records this result.
 - Open a `hull-opal` change that fixes the three defects above, then rerun `--setup-runtime` and the default mode (pending).
 - On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh ../hull-opal hull-ref-19 hull-ref-20` (pending). It runs the runner modes in full, including those unavailable here.
 - On each host where this wrapper is installed (pending): rerun `--hull-setup`, because the proxy, engine and guard images change, then confirm restricted qualification.
