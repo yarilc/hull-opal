@@ -6,6 +6,7 @@ issue a model request; they exercise only the unauthenticated wrapper contract.
 """
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import subprocess
@@ -45,7 +46,9 @@ class RuntimeTests(unittest.TestCase):
     def test_unauthenticated_version_and_argument_boundaries(self):
         result = self.run_app('--version')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('1.3.43', result.stdout)
+        cli_version = re.search(r'^ARG ACLI_VERSION=(\S+)$',
+                                (ROOT / 'Containerfile').read_text(), re.MULTILINE)[1]
+        self.assertIn(cli_version, result.stdout)
         result = self.run_app('--help', 'argument with spaces')
         self.assertEqual(result.returncode, 0, result.stderr)
 
