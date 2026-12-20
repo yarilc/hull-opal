@@ -47,10 +47,10 @@ Intentional differences are limited to per-agent files:
 | File | Rovo Dev value or behavior |
 | --- | --- |
 | `agent/profile.json` | Identity: `hull-opal`, prefix `HULL_OPAL`, labels `io.hull-opal.*`. Images: `localhost/hull-opal`, `localhost/hull-opal-egress`, `localhost/hull-opal-guard-toolchain`. Runtime: home `/hull-home`, command `acli`, exec `/usr/local/bin/acli`. State: configuration `.rovodev` (`HULL_OPAL_CONFIG_DIR`), private shared directory `.config/acli` (`private_shared_dirs: true`) and executable guest cache directory `.local/share/acli` (`cache_dirs`, `exec: true`). Approval variable `HULL_OPAL_YOLO`. Method `account` (`rovodev-account`, `login_args: ["auth", "login"]`). Protected env prefixes `ATLASSIAN_`, `ACLI_`. |
-| `agent/policies/default.json` | `rovodev-account`, revision `rovodev-2026-12-18-v4` (tested on ACLI `1.3.42-stable`) |
+| `agent/policies/default.json` | `rovodev-account`, revision `rovodev-2026-12-18-v4` (tested on ACLI `1.3.43-stable`) |
 | `hull-opal.sh`, `hull-opal.ps1` | The shared thin entries dispatch macOS/Windows to the dedicated Podman Machine launcher and Linux to the shared core |
 | `agent/launcher.sh` | Rovo Dev profile values and hooks: protected `rovodev` prefix on `acli`; `HULL_OPAL_YOLO` adds `--yolo` only to bare or `run` sessions; `AGENT_CACHE_DIRS=(.local/share/acli:exec)`; no unverified optional-traffic env overrides |
-| `Containerfile`, `.containerignore` | Pinned `node:22-bookworm-slim` base digest + versioned AMD64/ARM64 `acli` `1.3.42-stable` tarballs verified by SHA-256, no OpenSpec CLI, and copies of `network/relay.py`, `network/mux.py` and `network/revisions.py` |
+| `Containerfile`, `.containerignore` | Pinned `node:22-bookworm-slim` base digest + versioned AMD64/ARM64 `acli` `1.3.43-stable` tarballs verified by SHA-256, no OpenSpec CLI, and copies of `network/relay.py`, `network/mux.py` and `network/revisions.py` |
 | `docs/rovo-dev.md`, `tools/spike-rovo-dev.sh`, `tests/test_wrapper.py`, `tests/test_image_pins.py`, `tests/image-smoke.sh`, `tests/test_reference_copy.py` | Rovo Dev documentation, portable diagnostic spike, synthetic ACLI tests, and host/image pin checks |
 
 As in the reference, an unset or empty state variable selects shared state.
@@ -134,7 +134,7 @@ inspection via `--hull-netlog`. See [docs/mirrors.md](mirrors.md).
 
 | Profile | Destinations | Credential | Status |
 | --- | --- | --- | --- |
-| `rovodev-account` | `as.atlassian.com:443`, `api.atlassian.com:443`, `api.statsig.com:443`, `mcp.atlassian.com:443`, `acli.atlassian.com:443` | Account data under private `.config/acli` and `.rovodev` | Policy revision `rovodev-2026-12-18-v4`, pinned to ACLI `1.3.42-stable`; real-account verification remains separately authorized operator follow-up |
+| `rovodev-account` | `as.atlassian.com:443`, `api.atlassian.com:443`, `api.statsig.com:443`, `mcp.atlassian.com:443`, `acli.atlassian.com:443` | Account data under private `.config/acli` and `.rovodev` | Policy revision `rovodev-2026-12-18-v4`, pinned to ACLI `1.3.43-stable`; real-account verification remains separately authorized operator follow-up |
 
 See [docs/rovo-dev.md](rovo-dev.md#provider-mode-and-exact-destinations) for
 the provenance of each destination, MCP endpoint transport scope, the Rovo Dev
