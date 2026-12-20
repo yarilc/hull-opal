@@ -50,7 +50,7 @@ Intentional differences are limited to per-agent files:
 | `agent/policies/default.json` | `rovodev-account`, revision `rovodev-2026-12-18-v4` (tested on ACLI `1.3.43-stable`) |
 | `hull-opal.sh`, `hull-opal.ps1` | The shared thin entries dispatch macOS/Windows to the dedicated Podman Machine launcher and Linux to the shared core |
 | `agent/launcher.sh` | Rovo Dev profile values and hooks: protected `rovodev` prefix on `acli`; `HULL_OPAL_YOLO` adds `--yolo` only to bare or `run` sessions; `AGENT_CACHE_DIRS=(.local/share/acli:exec)`; no unverified optional-traffic env overrides |
-| `Containerfile`, `.containerignore` | Pinned `node:22-bookworm-slim` base digest + versioned AMD64/ARM64 `acli` `1.3.43-stable` tarballs verified by SHA-256, no OpenSpec CLI, and copies of `network/relay.py`, `network/mux.py` and `network/revisions.py` |
+| `Containerfile`, `.containerignore` | Pinned `node:24-bookworm-slim` base digest + versioned AMD64/ARM64 `acli` `1.3.43-stable` tarballs verified by SHA-256, no OpenSpec CLI, and copies of `network/relay.py`, `network/mux.py` and `network/revisions.py` |
 | `docs/rovo-dev.md`, `tools/spike-rovo-dev.sh`, `tests/test_wrapper.py`, `tests/test_image_pins.py`, `tests/image-smoke.sh`, `tests/test_reference_copy.py` | Rovo Dev documentation, portable diagnostic spike, synthetic ACLI tests, and host/image pin checks |
 
 As in the reference, an unset or empty state variable selects shared state.
