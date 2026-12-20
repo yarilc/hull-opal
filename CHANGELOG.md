@@ -5,6 +5,15 @@ All notable changes to `hull-opal` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Pin ACLI `1.3.43-stable`, admitted at the 2026-12-20 update check
+  (previously `1.3.42-stable`). The `rovodev-account` hosts and the policy
+  revision are unchanged. The ACLI help now announces that Atlassian will
+  deprecate ACLI in favor of the Teamwork Graph CLI.
+
 ## [1.1.0]
 
 First public release of `hull-opal`, the rootless Podman wrapper for Atlassian
