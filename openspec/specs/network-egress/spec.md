@@ -7,7 +7,7 @@ Constrain network egress and external IPC independently of Claude and its tools,
 ## Requirements
 
 ### Requirement: Restricted sessions have no direct external path
-Offline sessions SHALL have only their own loopback services. Mirror-enabled sessions SHALL reach approved read-only upstreams through the trusted mirror. Provider sessions SHALL also reach approved CONNECT destinations through the trusted proxy frontend. Restricted sessions SHALL have no direct Internet route or secondary unrestricted attachment and SHALL deny host, LAN, metadata, other sessions, and proxy administration access. Unsupported enforcement SHALL stop startup before the agent runs.
+Offline sessions SHALL have only their own loopback services. Mirror-enabled sessions SHALL reach approved read-only upstreams through the trusted mirror and approved CONNECT destinations through the trusted proxy frontend. Restricted sessions SHALL have no direct Internet route or secondary unrestricted attachment and SHALL deny host, LAN, metadata, other sessions, and proxy administration access. Unsupported enforcement SHALL stop startup before the agent runs.
 
 #### Scenario: Direct connection attempts
 - **WHEN** a restricted session tries direct IPv4/IPv6 sockets, host aliases, host gateway, private destinations, or a second session
@@ -23,9 +23,14 @@ Offline sessions SHALL have only their own loopback services. Mirror-enabled ses
 - **THEN** startup fails with a diagnostic and cleans up owned resources without starting the agent
 
 #### Scenario: Mirror session with no provider
-- **WHEN** a qualified mirror session starts with an approved upstream profile
+- **WHEN** a qualified mirror session starts with an approved upstream profile in a project without tunnel grants
 - **THEN** approved dependency reads are reachable through the mirror
-- **AND** provider CONNECT, direct external connections and proxy administration are unavailable
+- **AND** the CONNECT frontend denies and records every CONNECT, and direct external connections and proxy administration are unavailable
+
+#### Scenario: Mirror session with a tunnel grant
+- **WHEN** a qualified mirror session starts in a project with a tunnel grant for `github.com`
+- **THEN** a CONNECT to `github.com:443` with a matching TLS server name is admitted
+- **AND** a CONNECT to any other destination is denied, and direct external connections still fail
 
 ### Requirement: Mandatory inherited IPC enforcement
 Restricted sessions SHALL admit qualifying native Linux and WSL2 x86_64 installations and Linux aarch64 guests on Apple Silicon Podman Machine, with usable Landlock ABI >= 3, using filesystem confinement plus an additional restrictive in-process seccomp filter before session code. Restrictions SHALL survive descendants. The standard OCI seccomp profile and any active SELinux/AppArmor policy SHALL remain active. Compatibility with SELinux/AppArmor SHALL NOT be guaranteed; their enabled status alone SHALL NOT reject preparation. No ABI-9 feature or kernel upgrade SHALL be required.
@@ -264,11 +269,20 @@ Any local-provider or optional-service exception SHALL be operator-approved and 
 - **THEN** access is denied with an actionable policy diagnostic and the policy remains unchanged
 
 ### Requirement: Client compatibility does not establish enforcement
-In provider mode, the shared session helper SHALL set consistent uppercase/lowercase HTTP/HTTPS proxy values and narrowly scoped loopback bypasses, clearing conflicting inherited and image defaults including alternate proxy variables. Unsetting or ignoring them SHALL NOT create a direct route. TLS trust SHALL preserve the existing single-file opt-in host CA contract in every mode.
+In mirror and provider modes, the shared session helper SHALL set consistent uppercase/lowercase HTTP/HTTPS proxy values and narrowly scoped loopback bypasses, clearing conflicting inherited and image defaults including alternate proxy variables. Unsetting or ignoring them SHALL NOT create a direct route. TLS trust SHALL preserve the existing single-file opt-in host CA contract in every mode.
 
 #### Scenario: Client bypass and incompatible transport
 - **WHEN** a command clears proxy variables, uses a wildcard bypass, or requires an unsupported transport
 - **THEN** direct egress still fails and no automatic direct fallback or TLS relaxation occurs
+
+#### Scenario: Mirror session client settings
+- **WHEN** a mirror session starts
+- **THEN** the HTTP and HTTPS proxy variables point at the CONNECT frontend
+- **AND** the loopback bypass keeps the mirror routes and `hull-fetch` on the local endpoint
+
+#### Scenario: Offline session client settings
+- **WHEN** an offline session starts
+- **THEN** no proxy variable is set and inherited or image proxy variables are cleared
 
 #### Scenario: Host CA off and on
 - **WHEN** an offline session runs with host CA trust unset and then enabled with `1`
@@ -476,8 +490,13 @@ Each restricted installation SHALL pass a bounded credential-free gate through i
 #### Scenario: Mirror boundary qualification
 - **WHEN** mirror or provider mode is qualified
 - **THEN** a protected fixture independently demonstrates an approved read through the production guard, relay and trusted service, and denial of writes, disallowed routes and client credentials at the upstream
-- **AND** fixture policy and trust inputs remain isolated from production inputs, mirror and offline modes deny provider CONNECT, and loss of the trusted peer fails closed
+- **AND** fixture policy and trust inputs remain isolated from production inputs, offline mode has no CONNECT frontend, and loss of the trusted peer fails closed
 - **AND** reports bind the installed mirror implementation, protocol and fixture revisions
+
+#### Scenario: Mirror CONNECT qualification
+- **WHEN** mirror mode is qualified
+- **THEN** controlled TLS endpoints exercise a CONNECT admitted by an isolated fixture destination in the session allowlist with matching SNI and certificate verification, mismatched-SNI zero-byte rejection and denial of an authority outside the allowlist, through the production guard, relay and proxy
+- **AND** the fixture destination never enters a project ACL store, and production tunnel grants never enter the report
 
 ### Requirement: Session proxies have enforced resource budgets
 Each Internet-facing session proxy SHALL have a limit of 128 processes and 256 MiB memory, enforced by the engine and host cgroups, for each budget whose cgroup v2 controller (`pids`, `memory`) the verified rootless engine delegates. Startup SHALL fail before agent execution if an enforced limit is not applied, or if an unenforced limit is unexpectedly present. These budgets SHALL coexist with existing multiplex, TLS inspection and lifecycle bounds without broadening runtime access.
