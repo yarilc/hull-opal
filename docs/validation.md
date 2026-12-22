@@ -52,10 +52,11 @@ yarilc/hull-opal` and `SOURCE_DATE_EPOCH=1797899489`. `sha256sum -c SHA256SUMS`
 passed for both v1.2.0 archives. `--verify-archives` found identical trees,
 90 manifest files and passing `--hull-version` and `--hull-help` smoke checks.
 
-**Follow-up after closure.** The updated provider setup case compiled. Its
-runtime check needs three containers and remains pending for the full
-adoption run on WSL or native Linux. The local merge awaits the user's push
-and hosted CI on that revision.
+**Follow-up after closure.** Pushed on 2026-12-22 at `9753efc`
+(`9753efc331feb32b4b95d91eacf8176d990ae2d8`). [Hosted CI passed](https://github.com/yarilc/hull-opal/actions/runs/50938926093)
+(`verify`, attempt 1, completed 2026-12-22T00:56:35Z). The updated provider
+setup case compiled; its runtime check needs three containers and remains
+pending for the full adoption run on WSL or native Linux.
 
 ## Node.js 24 runtime base (2026-12-20)
 
