@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Document the ACLI login request for unauthenticated Rovo Dev commands and
+  `hull-opal --hull-version` for the wrapper version.
+
 ## [1.2.0]
 
 ### Added

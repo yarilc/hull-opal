@@ -12,6 +12,7 @@ from sandbox_profile import REAL_PROFILE
 from test_setup import pty_run
 
 ROOT = Path(__file__).resolve().parents[1]
+LOGIN_GATE = 'authenticate your Atlassian account'
 
 
 @unittest.skipUnless(os.environ.get('HULL_RUNTIME_TESTS') == '1', 'requires real rootless WSL engine')
@@ -181,8 +182,8 @@ class SetupRuntime(unittest.TestCase):
         launch_env = {'PATH': self.env['PATH'], 'HOME': self.env['HOME']}
         result = subprocess.run([str(self.command), '--version'], cwd=self.workspace,
                                 env=launch_env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=360)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('Rovo Dev', result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(LOGIN_GATE, result.stdout + result.stderr)
         self.assertIn('enforced revision=abi3-seccomp-mux-v2', result.stderr)
         self.assertRegex(result.stderr, r'(INFO\[\d+\] Should restart: false|level=info msg="Should restart: false")')
         self.assertNotRegex(result.stderr, r'ERRO\[\d+\] Should restart: false')
@@ -267,5 +268,5 @@ class SetupRuntime(unittest.TestCase):
         result = subprocess.run([str(self.command), '--version'], cwd=previous_command.parent,
                                 env={'PATH': self.env['PATH'], 'HOME': self.env['HOME']},
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('Rovo Dev', result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(LOGIN_GATE, result.stdout + result.stderr)
