@@ -15,6 +15,7 @@ else
     socket=${socket#unix://}
 fi
 [[ "$socket" == /* ]] || { printf 'Start the rootless Unix Podman service first.\n' >&2; exit 1; }
+selinux=$(podman info --format '{{.Host.Security.SELinuxEnabled}}')
 pattern=test_runtime.py
 guard_environment=()
 if [[ "${1:-}" == --wrapper ]]; then
@@ -74,7 +75,11 @@ if (( 8#$(stat -c %a -- "$project_root") & 8#022 )); then
         | podman run --rm --interactive --network=none --userns=keep-id --user "$(id -u):$(id -g)" \
             --volume "$checkout:$checkout:rw" --entrypoint tar "$image" -C "$checkout" -xf -
 fi
+# The runner needs the engine socket. Containers it starts keep their labels.
+runner_security=()
+[[ "$selinux" != true ]] || runner_security+=(--security-opt label=disable)
 podman run --rm --interactive --userns=keep-id --user "$(id -u):$(id -g)" \
+    "${runner_security[@]}" \
     --volume "$checkout:$checkout:rw" \
     --volume "$native_state:$native_state:rw" \
     --volume "$socket:/run/podman/podman.sock:rw" \
