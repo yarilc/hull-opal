@@ -42,6 +42,9 @@ class RuntimeTests(unittest.TestCase):
             'HULL_OPAL_NETWORK': 'unrestricted',
             'HULL_OPAL_IMAGE': IMAGE,
             'HULL_OPAL_TOOLCHAINS': '0',
+            # Sessions start without their container engine (always-start-session-engine,
+            # design D8); HULL_OPAL_TOOLCHAINS=0 alone keeps it.
+            'HULL_OPAL_ENGINE': '0',
         })
 
     def run_app(self, *args, **env):

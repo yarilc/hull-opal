@@ -47,6 +47,9 @@ class WrapperTests(unittest.TestCase):
             'FAKE_LOG': str(self.log),
             'FAKE_IMAGE_ENTRYPOINT': '/usr/local/bin/acli',
             'HULL_OPAL_TOOLCHAINS': '0',
+            # Sessions start without their container engine (always-start-session-engine,
+            # design D8); HULL_OPAL_TOOLCHAINS=0 alone keeps it.
+            'HULL_OPAL_ENGINE': '0',
         }
         fstype = subprocess.run(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(self.base)],
                                 text=True, capture_output=True).stdout.strip()

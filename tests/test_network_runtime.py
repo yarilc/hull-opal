@@ -35,7 +35,10 @@ class NetworkRuntimeTests(unittest.TestCase):
             key: value for key, value in os.environ.items()
             if not key.startswith(('HULL_OPAL_', 'ATLASSIAN_', 'ACLI_')) and key != 'CONTAINER_CONNECTION'
         }
-        self.env.update({'HOME': str(self.base / 'home'), 'HULL_OPAL_IMAGE': IMAGE, 'HULL_OPAL_TOOLCHAINS': '0'})
+        # Sessions start without their container engine (always-start-session-engine,
+        # design D8); HULL_OPAL_TOOLCHAINS=0 alone keeps it.
+        self.env.update({'HOME': str(self.base / 'home'), 'HULL_OPAL_IMAGE': IMAGE, 'HULL_OPAL_TOOLCHAINS': '0',
+                         'HULL_OPAL_ENGINE': '0'})
         (self.base / 'home').mkdir(mode=0o700)
 
     def test_provider_mode_without_prepared_policy_stops_before_application(self):
