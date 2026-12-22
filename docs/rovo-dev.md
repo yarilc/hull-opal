@@ -7,6 +7,8 @@ Every application argument follows that prefix unchanged, including arguments
 containing spaces. `hull-opal auth login` runs `acli rovodev auth login`; the
 wrapper does not expose other ACLI application commands. `--hull-shell` starts
 Bash instead and never calls the command hook.
+Without an ACLI login, application commands such as `hull-opal --version` stop
+at ACLI's login request, and `hull-opal --hull-version` prints the wrapper version.
 
 When the approval preference is enabled, a bare session or an explicit `run`
 becomes `acli rovodev run --yolo`. An explicit leading `run` is consumed so the

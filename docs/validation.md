@@ -1,5 +1,62 @@
 # Validation record
 
+## Change: fix-hull-ref-20-adoption-defects (2026-12-22)
+
+Credential-free tests now assert the ACLI login request in both state modes
+and after unrestricted setup. They check the ACLI pin from a shell session,
+clear inherited wrapper and authentication settings, and check cleanup only
+for sessions owned by the test project. The guide documents the login request
+and the wrapper's `--hull-version` command.
+
+The baseline at `826193d` and the fix at `6a18108` used the same `linux/arm64`
+image, `a826f4592f4610a851ff5ab6ed6ac9cd977c20e6fe994295a4303767a34fe5c0`.
+It was built as `localhost/hull-opal:latest` in Docker format with
+`build-inputs-hash` `37fc1a375ec40413db396e54473979041560ce8c7ceffa8e7f702cf5555dafdc`.
+The scratch runner used engine UID and GID 1000 and the engine's Unix socket.
+The session ran Linux `aarch64`, Python 3.11.2 and rootless Podman 6.2.1
+(client 4.3.1, cgroupfs). The setup cases built their disposable proxy image
+from Python base digest `239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254`.
+
+In a container with no network and an empty home for each probe,
+`acli --version` exited 0 with first line `acli version 1.3.43-stable`.
+`acli rovodev --version` and `acli rovodev --help` both exited 1 and
+printed the same first line. The wrapper's help case therefore also
+expects the login request.
+
+```text
+✗ Error: to get started, authenticate your Atlassian account: 1. Create a Rovo Dev scoped API token: https://go.atlassian.com/rovo-dev-api-token 2. Authenticate with: 'acli rovodev auth login' 3. Start using 'acli rovodev run'
+```
+
+| Runtime case | Baseline | Fix |
+| --- | --- | --- |
+| `test_acli_plugin_guest_cache_is_writable_executable_and_warm` | `statfs /hull-home/.rovodev` | Passed |
+| `test_both_state_modes` | `statfs /hull-home/.rovodev` | Passed |
+| `test_global_skills_are_read_only_only_on_exact_opt_in` | `statfs /hull-home/.rovodev` | Passed |
+| `test_openspec_is_not_bundled_in_the_image` | `statfs /hull-home/.rovodev` | Passed |
+| `test_owned_cleanup_leaves_no_session` | Counted the runner container | Passed |
+| `test_shared_acli_config_is_writable_and_image_home_is_clean` | `statfs /hull-home/.rovodev` | Passed |
+| `test_shell_mode_is_independent_of_the_application` | `statfs /hull-home/.rovodev` | Passed |
+| `test_unauthenticated_version_and_argument_boundaries` | `statfs /hull-home/.rovodev` | Passed |
+| `test_provider_mode_without_prepared_policy_stops_before_application` | Passed | Passed, including absence of the ACLI login request |
+| `test_undeclared_destination_has_no_unrestricted_fallback` | Passed | Passed |
+| `test_unrestricted_fresh_setup_and_shell` | Relocated `--version` reached the login request and failed the old expectation | Passed |
+
+The intermediate default run passed six of eight cases, including cleanup.
+Both remaining cases reached the login request and failed the old `--version`
+expectation. All three edited test modules compiled. Two Codex Luna subagents
+ran independent checks with private scratch directories. The unit triad passed
+63 cases. `legacy-names.py`, `git diff --check` and the branch privacy check
+passed. The CI-equivalent packaging dry-run at
+`6a18108beda7d8535da86ee08ea5eb9d03716fbf` passed with `--source-repository
+yarilc/hull-opal` and `SOURCE_DATE_EPOCH=1797899489`. `sha256sum -c SHA256SUMS`
+passed for both v1.2.0 archives. `--verify-archives` found identical trees,
+90 manifest files and passing `--hull-version` and `--hull-help` smoke checks.
+
+**Follow-up after closure.** The updated provider setup case compiled. Its
+runtime check needs three containers and remains pending for the full
+adoption run on WSL or native Linux. The local merge awaits the user's push
+and hosted CI on that revision.
+
 ## Node.js 24 runtime base (2026-12-20)
 
 This wrapper's part of the `hull-core` planned change
@@ -155,7 +212,7 @@ The runner modes ran serially in the main session, on the session's TCP-connecte
 Follow-up after closure:
 
 - Pushed on 2026-12-19 at `7080f1f`. [Hosted CI passed](https://github.com/yarilc/hull-opal/actions/runs/50550956671). The fix-wrapper-image-pin-tests change records this result.
-- Open a `hull-opal` change that fixes the three defects above, then rerun `--setup-runtime` and the default mode (pending).
+- The three test defects were addressed and the available runner cases rerun. [Change validation](#change-fix-hull-ref-20-adoption-defects-2026-12-22).
 - On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh ../hull-opal hull-ref-19 hull-ref-20` (pending). It runs the runner modes in full, including those unavailable here.
 - On each host where this wrapper is installed (pending): rerun `--hull-setup`, because the proxy, engine and guard images change, then confirm restricted qualification.
 
