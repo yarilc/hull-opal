@@ -1,5 +1,26 @@
 # Validation record
 
+## Real-account checks (2026-12-23)
+
+The operator reported that they tested every version of `hull-opal` pushed
+to GitHub with a real account, in provider mode, on the Mac and on Windows.
+That covers `v1.2.0` and `main` as pushed on 2026-12-23, both with ACLI
+1.3.43. It includes the authenticated Rovo Dev use in provider mode that
+[Change: allow-opal-acli-plugin-download (2026-12-18)](#change-allow-opal-acli-plugin-download-2026-12-18)
+left to the operator.
+
+The report does not separate that record's two pending Windows checks:
+the `--hull-netlog` line for `acli.atlassian.com:443` and a second session
+that reuses the plugin cache. At the user's request they close with this
+item. The plugin download of the operator smoke test on 2026-12-18 already
+went through the proxy, which admits only the profile's hosts, and its
+diagnostics listed no denied Atlassian host.
+
+This also resolves the real-account follow-up of
+[Agent CLI update (2026-12-20)](#agent-cli-update-2026-12-20).
+Authenticated checks that older records list as not yet covered stay as
+they are.
+
 ## Stale engine wording (2026-12-23)
 
 The [`hull-ref-21` adoption](#adoption-of-hull-ref-21-2026-12-22) of the reference found text that still tied the session engine to the images of the toolchain library. A search of the family's current documents and specs by this update found the rest. Since `always-start-session-engine`, every session starts the engine unless `HULL_OPAL_ENGINE=0`. This maintenance update corrects:
@@ -295,7 +316,7 @@ Follow-up after closure:
 - On each host, rebuild with `HULL_OPAL_MAINTENANCE=1 --hull-build` and rerun
   `--hull-setup`, because the runtime image identity changes.
 - A provider session with a real account, separately authorized by the
-  operator.
+  operator: passed, see "Real-account checks (2026-12-23)" above.
 
 ## Adoption of `hull-ref-20`: 2026-12-19
 
@@ -384,11 +405,11 @@ Unavailable in this session:
 
 Follow-up after closure:
 
-- On the Windows host (smoke test passed 2026-12-18; two checks pending): rerun setup from the updated checkout, so the managed installation activates `rovodev-2026-12-18-v4` and qualifies its identity. Then start a provider session in a project with an empty plugin cache, confirm that the plugin downloads into the guest cache and that `--hull-netlog` shows `acli.atlassian.com:443` allowed, and confirm that a second session reuses the cache.
+- On the Windows host (smoke test passed 2026-12-18; two checks closed 2026-12-23): rerun setup from the updated checkout, so the managed installation activates `rovodev-2026-12-18-v4` and qualifies its identity. Then start a provider session in a project with an empty plugin cache, confirm that the plugin downloads into the guest cache and that `--hull-netlog` shows `acli.atlassian.com:443` allowed, and confirm that a second session reuses the cache.
   - Operator smoke test (2026-12-18, Windows Podman Machine, real account): the managed installation reported `status=locally-qualified` with `policy=rovodev-2026-12-18-v4 0b5c9b4b95e5208acc67695fa12911535a9b23df922c6e19f38500b36b7ada21`. A provider session in a project with an empty plugin cache printed `Downloading new Rovo Dev version...`, then the Rovo Dev session started and ended normally with its `--restore` hint. The sanitized egress diagnostics listed one `policy-denied` connection to `raw.githubusercontent.com:443` and the closing `transport-closed` record, and no denial for an Atlassian host. The plugin `202612.18.1` names that host in its bundled `genai_prices` package (optional price data refresh) and `git-ai` binary (self-update through `install.sh`). The caller was not identified; the destination stays denied as optional traffic, like Sentry.
-  - Pending: the `--hull-netlog` record for `acli.atlassian.com:443` and a second session that reuses the cache without a download.
+  - Closed on 2026-12-23 without a separate report: the `--hull-netlog` record for `acli.atlassian.com:443` and a second session that reuses the cache without a download. See "Real-account checks (2026-12-23)" above.
 - On WSL or the native Linux host (pending): `bash tests/run-runtime.sh --qualification` and `bash tests/run-runtime.sh --network` with the wrapper image, against the new policy identity.
-- With separate operator authorization (pending): authenticated Rovo Dev use in provider mode.
+- With separate operator authorization: authenticated Rovo Dev use in provider mode: passed, see "Real-account checks (2026-12-23)" above.
 
 ## Adoption of `hull-ref-19`: 2026-12-17
 
