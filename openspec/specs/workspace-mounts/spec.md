@@ -51,7 +51,7 @@ Wrapper help SHALL list `--hull-git-worktree` and explain the parent mount. `REA
 - **THEN** an example changes directory to `/path/to/root/main` and invokes the wrapper using its managed command or absolute path
 - **AND** the text explains that `/path/to/root` is mounted read/write while the session starts in `/path/to/root/main`
 - **AND** it explains that sibling contents become writable, no Git root detection occurs, and references outside the parent are not exposed by this option
-- **AND** an example shows shell-mode composition where applicable (`--hull-shell` on agent wrappers, `-c` on the shell wrapper)
+- **AND** an example shows shell-mode composition where applicable (`--hull-shell` on an agent wrapper, `-c` on a shell wrapper)
 
 #### Scenario: Discover the option in wrapper help
 - **WHEN** the caller runs `--hull-help`
@@ -113,12 +113,12 @@ The wrapper SHALL refuse to mount a sensitive directory as the writable workspac
 - **THEN** the refusal remains in force
 
 ### Requirement: Worktree option composition
-The wrapper SHALL consume `--hull-git-worktree` as a boolean option without forwarding it to Bash. It SHALL support this option with `--hull-shell` and `--hull-build` and preserve other Bash arguments under the existing forwarding rules.
+The wrapper SHALL consume `--hull-git-worktree` as a boolean option without forwarding it to the session application. It SHALL support this option with `--hull-shell` and `--hull-build` and preserve other session arguments under the existing forwarding rules.
 
-#### Scenario: Bash arguments are forwarded
+#### Scenario: Session arguments are forwarded
 - **WHEN** the caller launches with `--hull-git-worktree -c "git status"`
-- **THEN** Bash receives `-c` and `git status` as separate arguments
-- **AND** Bash does not receive `--hull-git-worktree`
+- **THEN** the session receives `-c` and `git status` as separate arguments
+- **AND** the session does not receive `--hull-git-worktree`
 
 #### Scenario: Shell mode uses the parent mount
 - **WHEN** the caller launches from `/path/to/root/main` with `--hull-shell --hull-git-worktree`

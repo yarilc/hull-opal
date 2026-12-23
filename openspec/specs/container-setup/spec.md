@@ -172,7 +172,7 @@ Setup SHALL prepare the runtime image via the wrapper's build-only command, the 
 - **AND** launch preferences refer to an inspected immutable proxy image rather than an unresolved local tag
 
 #### Scenario: Offline or unrestricted setup
-- **WHEN** setup prepares offline mode, as the reference does by default
+- **WHEN** setup prepares offline mode as the default for a profile without authentication methods
 - **THEN** it prepares the runtime, the guard and the engine image without requiring a provider proxy image or authentication
 - **AND** unrestricted setup requires neither the restricted guard nor provider proxy components
 
@@ -186,7 +186,7 @@ Setup SHALL prepare the runtime image via the wrapper's build-only command, the 
 - **THEN** the installation records the engine image identity and the engine seccomp profile, and a later setup reuses them unless their inputs or the engine host's default profile changed
 
 #### Scenario: Fresh mirror setup
-- **WHEN** mirror setup is approved on a reference installation with no prepared assets
+- **WHEN** mirror setup is approved on an installation with no prepared assets
 - **THEN** setup prepares the guard and trusted mirror service and qualifies them through the selected runtime path
 - **AND** setup prepares the private profile library and reports authentication as not applicable
 
@@ -272,8 +272,8 @@ For profiles with authentication methods in modes using provider authentication,
 - **THEN** sandbox preparation can complete with authentication explicitly pending and instructions for supplying the key through the existing runtime mechanism
 - **AND** no paid model request is made automatically
 
-#### Scenario: Reference profile has nothing to authenticate
-- **WHEN** setup completes with the reference profile
+#### Scenario: Profile without authentication methods has nothing to authenticate
+- **WHEN** setup completes with a profile that declares no authentication methods
 - **THEN** it offers no login, asks for no key and reports authentication as not applicable
 
 #### Scenario: Mirror mode skips authentication assistance
@@ -286,8 +286,8 @@ Setup SHALL declare the selected sandbox ready only after installed-path checks,
 #### Scenario: Sandbox smoke check succeeds
 - **WHEN** the selected installation passes its smoke check
 - **THEN** setup reports sandbox readiness and the resolved managed launch command
-- **AND** a version or shell smoke check alone does not imply authenticated provider success
-- **AND** with the reference profile the authentication status is not applicable in every mode
+- **AND** a version or launch smoke check alone does not imply authenticated provider success
+- **AND** with a profile that declares no authentication methods the authentication status is not applicable in every mode
 
 #### Scenario: Login or optional authentication check skipped
 - **WHEN** the sandbox is usable but authentication was skipped, unavailable or failed
@@ -413,7 +413,7 @@ The managed launcher SHALL supply the saved budgets and lifetime through `HULL_O
 
 #### Scenario: Managed launch uses saved budgets
 - **WHEN** the user launches through the managed command with no budget variables exported
-- **THEN** the shell container receives the saved budgets and lifetime
+- **THEN** the agent container receives the saved budgets and lifetime
 - **AND** a restricted launch reuses the setup report when it matches the current identity and is reusable, or qualifies the same settings for the current host
 
 #### Scenario: Explicit override differs from qualified values
@@ -775,7 +775,7 @@ The setup guide SHALL describe a manual removal of earlier `setup-*` tags that k
 Setup SHALL label every session engine, egress proxy, and guard toolchain image it builds with `io.hull.product=<profile.name>` so that different wrappers on the same Podman engine produce distinct immutable image IDs while sharing underlying filesystem layers. Before reusing an existing engine, proxy, or guard toolchain image, setup SHALL verify that the image carries `io.hull.product=<profile.name>`, and SHALL build a wrapper-labeled image when the label is missing or names another product.
 
 #### Scenario: Two wrappers on the same engine get distinct image IDs
-- **WHEN** two different wrappers (for example `hull-cobalt` and `hull-slate`) run setup on the same Podman engine with identical shared build inputs
+- **WHEN** two different wrappers run setup on the same Podman engine with identical shared build inputs
 - **THEN** each wrapper builds its engine, egress proxy, and guard toolchain images with `--label io.hull.product=<wrapper>`
 - **AND** the resulting image IDs differ between the two wrappers so `podman ps` lists each session's engine and egress containers under its own wrapper's tags
 
@@ -850,8 +850,8 @@ When the store marker reads `true` and an installed toolchain lists an image, se
 Before advanced setup asks for the state mode, it SHALL explain that shared state exposes the selected host configuration and each directory in the profile's `native.shared_dirs`, named in profile order. When the profile declares no shared directory, the explanation SHALL say that no other directory is shared. It SHALL also explain that isolated state starts a fresh private home and copies nothing.
 
 #### Scenario: Profile with shared directories
-- **WHEN** advanced setup reaches the state question for a profile that declares `.local/share/opencode` and `.local/state/opencode` in `native.shared_dirs`
-- **THEN** the explanation names `.local/share/opencode, .local/state/opencode` as the shared directories
+- **WHEN** advanced setup reaches the state question for a profile that declares two shared directories in `native.shared_dirs`
+- **THEN** the explanation names both directories in profile order
 
 #### Scenario: Profile without shared directories
 - **WHEN** advanced setup reaches the state question for a profile whose `native.shared_dirs` is empty

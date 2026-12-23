@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The runtime image provides the pinned Atlassian Rovo Dev CLI (`acli`) and the command-line tools needed by Rovo Dev sessions and commands run inside the container.
+The runtime image provides the command-line tools needed by sessions and commands run inside the container.
 
 ## Requirements
 
@@ -39,22 +39,22 @@ The runtime image SHALL set the `EDITOR` and `VISUAL` environment variables to `
 - **THEN** the container still sets `EDITOR` and `VISUAL` to `nano`
 
 ### Requirement: Runtime image inputs are pinned
-The image recipe SHALL install the pinned Atlassian `acli` release artifact for the target architecture (`amd64` or `arm64`), verified against its recorded SHA-256 digest, and SHALL install no npm package and no OpenSpec CLI. It SHALL reference the base image by registry digest, using the same pinned base as the family, so that default toolchains verified on that base stay shared across the family. No floating tag, `latest` specifier or version range SHALL select an image input.
+The image recipe SHALL install no OpenSpec CLI and SHALL reference the base image by registry digest, using the same pinned base as the other wrappers, so that default toolchains verified on that base stay shared across the family. Any agent CLI or npm package it installs SHALL come from pinned inputs. No floating tag, `latest` specifier or version range SHALL select an image input.
 
 #### Scenario: Build uses recorded versions
 - **WHEN** the image is built under explicit maintenance authorization
-- **THEN** the base layer comes from the recorded digest and `/usr/local/bin/acli` comes from the recorded versioned artifact matching its SHA-256 digest
-- **AND** `openspec` is not on the image's `PATH` and no global npm package besides the base image's own `npm` and `corepack` is installed
+- **THEN** the base layer comes from the recorded digest
+- **AND** `openspec` is not on the image's `PATH` and every npm package or agent CLI it installs comes from pinned inputs
 
 #### Scenario: Unpinned input is rejected by tests
-- **WHEN** the recipe references the base image without a digest, uses a floating `latest` ACLI URL, omits a recorded SHA-256 digest, or installs OpenSpec
+- **WHEN** the recipe references the base image without a digest, or installs an unpinned npm package
 - **THEN** the credential-free unit suite fails
 
 ### Requirement: Image package sources use verified HTTPS
-The runtime image recipe SHALL fetch Debian packages and the pinned ACLI archive only from `https://` sources, with TLS peer verification enabled for every fetch. The build SHALL NOT require outbound port 80 and SHALL NOT fall back to plain HTTP. The built image SHALL keep HTTPS Debian sources.
+The runtime image recipe SHALL fetch Debian packages only from `https://` sources, with TLS peer verification enabled for every fetch. The build SHALL NOT require outbound port 80 and SHALL NOT fall back to plain HTTP. The built image SHALL keep HTTPS Debian sources.
 
 #### Scenario: Host blocks outbound port 80
-- **WHEN** the runtime image is built under maintenance authorization on a host where outbound TCP 80 is blocked and HTTPS to the Debian registry, container registry and `acli.atlassian.com` is reachable
+- **WHEN** the runtime image is built under maintenance authorization on a host where outbound TCP 80 is blocked and HTTPS to the Debian and container registries is reachable
 - **THEN** the build completes
 
 #### Scenario: Built image keeps HTTPS sources
@@ -98,7 +98,7 @@ Every `WORKDIR` in the runtime image recipe SHALL name a directory that an earli
 
 ### Requirement: Pinned input updates follow explicit maintenance
 Documentation SHALL describe the update procedure:
-- change the recorded ACLI version, SHA-256 digests, `agent/policies/default.json` `tested.cli` metadata, or base digest;
+- change the recorded versions or base digest;
 - rebuild with exact `HULL_OPAL_MAINTENANCE=1`;
 - rerun setup or qualification;
 - record the outcome in the validation record.
@@ -106,16 +106,45 @@ Documentation SHALL describe the update procedure:
 Runtime sessions SHALL NOT update the pinned inputs.
 
 #### Scenario: Maintainer updates a pinned input
-- **WHEN** a maintainer follows the documented procedure to move to a new ACLI version or base digest
+- **WHEN** a maintainer follows the documented procedure to move to a new base digest
 - **THEN** the procedure requires maintenance authorization for the build, a dated validation entry and requalification of restricted installations
 
-### Requirement: Runtime image entrypoint and home
-The runtime image SHALL use `acli` as its entrypoint (invoked by the wrapper with the protected `rovodev` prefix; `--hull-shell` overrides the entrypoint to Bash). Its home SHALL be `/hull-home`, created empty in a layer alongside the `/workspace` working directory, with `HULL_OPAL_CONFIG_DIR=/hull-home/.rovodev`.
+### Requirement: Pinned CLI matches the tested policy version
+When the runtime image pins an agent CLI, its recorded version SHALL equal the CLI version recorded in the protected network policy's tested metadata. A version change SHALL update both in the same change and record the tested version in the validation record.
 
-#### Scenario: Image entrypoint
-- **WHEN** a container is started from the runtime image
-- **THEN** the entrypoint is `acli`, `HOME` is `/hull-home`, and `/hull-home` contains no baked-in credentials or state files
+#### Scenario: Pinned CLI and policy agree
+- **WHEN** the runtime image pins an agent CLI version and the protected policy's `tested.cli` records that version
+- **THEN** the credential-free consistency check passes
 
-#### Scenario: Policy tested CLI matches pinned ACLI version
-- **WHEN** the unit suite inspects `Containerfile` and `agent/policies/default.json`
-- **THEN** `ACLI_VERSION` equals `tested.cli` and both architectures have recorded SHA-256 digests
+#### Scenario: Pinned CLI and policy disagree
+- **WHEN** the image recipe's pinned CLI version differs from the protected policy's `tested.cli`
+- **THEN** the credential-free consistency check fails naming both values
+
+### Requirement: Proxy image acquisition requires maintenance and a digest
+Mirror and provider modes SHALL use the immutable egress proxy image named by `HULL_OPAL_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `HULL_OPAL_MAINTENANCE=1` and only when the image reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before the application executes.
+
+#### Scenario: Proxy image absent without authorization
+- **WHEN** the proxy image is absent and maintenance is not authorized or the reference has no digest
+- **THEN** startup fails without pulling and names the required operator action
+
+### Requirement: Restricted sessions use an immutable runtime image identity
+Offline, mirror and provider launches SHALL resolve the selected runtime image to its immutable image ID before preparation and SHALL create the agent container from that ID. An unresolvable or malformed identity SHALL stop startup. Unrestricted launches MAY keep using the image name.
+
+#### Scenario: Image tag moves during a launch
+- **WHEN** the selected tag is rebuilt after a restricted launch has resolved its identity
+- **THEN** the session and its qualification check use the resolved ID, not the moved tag
+
+#### Scenario: Identity cannot be resolved
+- **WHEN** image inspection fails or returns a malformed ID in a restricted mode
+- **THEN** startup fails before agent execution
+
+### Requirement: Separate runtime and session engine images
+The runtime image and the session container engine image SHALL remain separate images with distinct inputs and lifecycles. The engine image name SHALL derive from the profile's `images.agent` with the `-engine` suffix, and setup SHALL prepare it without modifying the runtime image. Runtime builds SHALL remain independent of the session engine image. A missing engine image SHALL stop an engine-required launch with setup guidance or the engine opt-out.
+
+#### Scenario: Derived engine image name
+- **WHEN** guided setup prepares the session container engine for a profile
+- **THEN** setup builds and records the profile's engine image without modifying its agent image
+
+#### Scenario: Required engine image is missing
+- **WHEN** a session starts without the engine opt-out and the engine image is missing
+- **THEN** the launch stops with guidance to rerun setup or set the engine opt-out, before the application starts

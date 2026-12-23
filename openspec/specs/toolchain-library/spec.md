@@ -117,7 +117,7 @@ The library SHALL generate `toolchains.md` and `index.json`, with a manifest and
 
 #### Scenario: env.sh sets the toolchain environment
 - **WHEN** a session runs `. /toolchains/<name>/env.sh`
-- **THEN** that shell has the environment of each required toolchain, then the toolchain's own `PATH` entries first and its environment variables set
+- **THEN** that session has the environment of each required toolchain, then the toolchain's own `PATH` entries first and its environment variables set
 
 #### Scenario: Notes reach the agent
 - **WHEN** a recipe has notes, such as setting `GOTMPDIR` under the workspace for `go test`
@@ -216,12 +216,12 @@ A toolchain SHALL NOT set a variable owned by the session or a wrapper. Profile 
 
 #### Scenario: Product setting in a recipe
 
-- **WHEN** a recipe sets a variable with the shared `HULL_` prefix, including another product's setting such as `HULL_AMBER_NETWORK`
+- **WHEN** a recipe sets a variable with the shared `HULL_` prefix, including another product's setting such as a sibling wrapper's network variable
 - **THEN** `add` fails naming the variable as protected, and the library is unchanged
 
 ### Requirement: Agent variables are declared in the profile
 
-The agent profile SHALL be able to declare the variables and variable prefixes that the agent reads, as an optional list. The profile loader SHALL reject an entry that is not a valid variable name or prefix, a duplicate, or an entry that names a neutral protected variable. A profile without the list, such as the reference profile, SHALL keep only the neutral and derived protection.
+The agent profile SHALL be able to declare the variables and variable prefixes that the agent reads, as an optional list. The profile loader SHALL reject an entry that is not a valid variable name or prefix, a duplicate, or an entry that names a neutral protected variable. A profile without the list SHALL keep only the neutral and derived protection.
 
 #### Scenario: Valid declaration
 

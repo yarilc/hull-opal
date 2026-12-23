@@ -27,7 +27,7 @@ Sessions SHALL provide `tmpfs` mounts with `rw,nosuid,nodev,noexec` at `/tmp` (1
 - **AND** `/tmp` (128 MiB), `/var/tmp` (64 MiB), and `/run` (32 MiB) remain `tmpfs` with `nosuid,nodev,noexec` (unless `exec_tmp` drops `noexec` on `/tmp`)
 
 #### Scenario: Temporary mounts are explicit
-- **WHEN** a shell session is created in shared or isolated state mode
+- **WHEN** a session is created in shared or isolated state mode
 - **THEN** `/tmp`, `/run`, `/var/tmp`, `/dev/shm`, `/hull-scratch`, and `/hull-cache` are explicitly provisioned, and `/dev` with its `devpts` is left to the engine
 - **AND** no writable `/var/log` tmpfs or writable `/dev/shm` is introduced by automatic read-only provisioning
 
@@ -46,15 +46,15 @@ Sessions SHALL provide `tmpfs` mounts with `rw,nosuid,nodev,noexec` at `/tmp` (1
 - **THEN** `/tmp` and the guest-backed ephemeral `/hull-home` allow execution while `/var/tmp`, `/run`, and `/hull-cache` keep `noexec`
 
 ### Requirement: Engine-provided device mounts allow pseudo-terminals
-Every shell container SHALL keep automatic read-only tmpfs provisioning enabled and SHALL NOT mount its own `/dev` or `devpts`, so that the engine provides `/dev` and a `devpts` that allows pseudo-terminals. It SHALL mask `/dev/shm` with an empty read-only tmpfs. Automatic provisioning SHALL add no writable path beyond the explicit temporary mounts and the engine's `/dev`.
+Every agent container SHALL keep automatic read-only tmpfs provisioning enabled and SHALL NOT mount its own `/dev` or `devpts`, so that the engine provides `/dev` and a `devpts` that allows pseudo-terminals. It SHALL mask `/dev/shm` with an empty read-only tmpfs. Automatic provisioning SHALL add no writable path beyond the explicit temporary mounts and the engine's `/dev`.
 
 #### Scenario: Terminal attaches on an engine that mounts /dev read-only
 - **WHEN** an interactive session starts with a terminal on Podman 5 with crun 1.27
-- **THEN** the terminal attaches and the shell starts without any host configuration change
+- **THEN** the terminal attaches and the session starts without any host configuration change
 - **AND** `/dev/pts` is present and `/dev/shm` is read-only and empty
 
 #### Scenario: Pseudo-terminals are available to tools
-- **WHEN** a process inside the session opens a pseudo-terminal, as an interactive tool run in the shell does
+- **WHEN** a process inside the session opens a pseudo-terminal, as an interactive tool run in the session does
 - **THEN** the allocation succeeds through `/dev/ptmx` and returns a terminal under `/dev/pts`
 
 #### Scenario: Device masks stay empty and read-only
@@ -79,7 +79,7 @@ The wrapper SHALL NOT add privileged execution, extra capabilities, replacement 
 - **AND** no replacement seccomp profile, disabled label, added privilege, or automatic host policy change is used to make it work
 
 #### Scenario: Confinement persists across execution modes
-- **WHEN** a restricted session starts Bash, a command passed to the wrapper, or descendant tools
+- **WHEN** a restricted session starts its application, a session command, or descendant tools
 - **THEN** inherited Landlock and additive seccomp restrictions cover them before their initialization
 - **AND** live writable workspace/state binds grant ordinary file access without granting external Unix services or new Unix listeners or unconnected Unix sockets
 
@@ -96,13 +96,13 @@ Documentation SHALL distinguish internal sandboxing, filesystem isolation, netwo
 
 #### Scenario: User reviews access boundaries
 - **WHEN** the user reads `README.md` and the linked `docs/security.md` guide
-- **THEN** they explain shared-state write access, parent/worktree expansion, and absence of host Podman socket access, and identify offline enforcement, explicit unrestricted networking, and why the reference offers no provider mode
+- **THEN** they explain shared-state write access, parent/worktree expansion, and absence of host Podman socket access, and identify offline enforcement, explicit unrestricted networking, and which modes the wrapper supports
 
 ### Requirement: Restricted containers have no capabilities or privilege gains
 Offline/provider session containers and session egress proxy containers SHALL drop all Linux capabilities and enable container-level no-new-privileges. Required hardening SHALL preserve caller identity, standard OCI seccomp, active host security policy and existing mount restrictions. Failure to apply it SHALL stop startup without a weaker retry.
 
 #### Scenario: Restricted agent starts in either state mode
-- **WHEN** an offline shell session starts with shared or isolated state
+- **WHEN** an offline session starts with shared or isolated state
 - **THEN** its container drops all capabilities and enables no-new-privileges before the bootstrap executes
 - **AND** caller-owned persistence, guard enforcement and allowed local IPC continue to work
 
@@ -118,11 +118,11 @@ Offline/provider session containers and session egress proxy containers SHALL dr
 
 #### Scenario: Unrestricted behavior is preserved
 - **WHEN** the operator explicitly selects unrestricted networking
-- **THEN** the shell container receives the same capability, no-new-privileges and resource-budget settings as restricted sessions
+- **THEN** the agent container receives the same capability, no-new-privileges and resource-budget settings as restricted sessions
 - **AND** no egress proxy, guard or network restriction is added to that session
 
 ### Requirement: Agent containers have explicit resource budgets
-Every shell container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults are 6 GiB memory, 4 CPUs and 1024 processes. `HULL_OPAL_MEMORY_LIMIT`, `HULL_OPAL_CPU_LIMIT` and `HULL_OPAL_PIDS_LIMIT` SHALL override them. No value SHALL disable a budget; only a missing controller leaves it unenforced.
+Every agent container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults are 6 GiB memory, 4 CPUs and 1024 processes. `HULL_OPAL_MEMORY_LIMIT`, `HULL_OPAL_CPU_LIMIT` and `HULL_OPAL_PIDS_LIMIT` SHALL override them. No value SHALL disable a budget; only a missing controller leaves it unenforced.
 
 #### Scenario: Default budgets
 - **WHEN** a session starts with none of the budget variables set on an engine delegating the `cpu`, `memory` and `pids` controllers
@@ -171,20 +171,20 @@ Every agent container, every provider proxy and every qualification gate contain
 - **THEN** the agent container still has the empty read-only tmpfs there, and the session behaves as before
 
 ### Requirement: Shell options do not weaken the network boundary
-The wrapper's approval preference (`HULL_OPAL_YOLO`) and a session container engine SHALL NOT widen the session's network boundary, independently of state mode, worktree scope and the command passed to the shell. A leftover exact `HULL_OPAL_PODMAN=1` SHALL stop startup in every mode.
+A session container engine SHALL NOT widen the session's network boundary, independently of state mode, worktree scope and any option or command passed to the wrapper. A leftover exact `HULL_OPAL_PODMAN=1` SHALL stop startup in every mode. Any approval preference SHALL affect only the application's own approvals.
 
 #### Scenario: Delegation combinations in either state mode
 - **WHEN** unrestricted mode is selected with and without a leftover exact Podman opt-in, in shared and isolated modes
 - **THEN** the opt-in stops startup with migration guidance in both modes, and no session receives a Podman socket or a delegation variable
 
-#### Scenario: Shell commands cannot change egress
-- **WHEN** an offline session runs a command passed to the wrapper or an interactive Bash shell
+#### Scenario: Session commands cannot change egress
+- **WHEN** an offline session runs a command passed to the wrapper or an interactive session
 - **THEN** offline restriction still applies
 - **AND** a leftover exact `HULL_OPAL_PODMAN=1` stops startup in either state mode, and containers started by the session's engine reach no external service
 
-#### Scenario: Agent approval variable does not weaken isolation
-- **WHEN** `HULL_OPAL_YOLO=1` is set in the caller environment
-- **THEN** outer network policy, capabilities and mounts stay unchanged, and another agent's approval variable (such as `HULL_AMBER_YOLO`) has no effect
+#### Scenario: Approval preference has no effect on the boundary
+- **WHEN** an agent's approval-bypass variable is set in the caller environment
+- **THEN** any permission-bypass argument affects only the session application's approvals, and the network boundary, mounts and hardening are unchanged
 
 ### Requirement: Only the systemd cgroup manager delegates controllers
 A reported cgroup v2 controller SHALL count as delegated only when the verified rootless engine also reports the `systemd` cgroup manager. With `cgroupfs` or any other manager, no controller SHALL count as delegated, whatever the engine reports. An unverifiable cgroup manager response SHALL stop startup before image operations.
@@ -204,7 +204,7 @@ A reported cgroup v2 controller SHALL count as delegated only when the verified 
 - **THEN** the wrapper exits non-zero before image operations or container creation
 
 ### Requirement: Process budget falls back to the process rlimit
-When the verified engine does not delegate the `pids` controller and the engine host counts the process rlimit per container, the shell container's first process SHALL set its soft and hard process rlimit to the selected process budget before the container's program runs. The engine SHALL apply no process rlimit for the budget: one applied at creation counts every container of the user. Otherwise the process budget SHALL stay unenforced. Memory and CPU SHALL have no fallback.
+When the verified engine does not delegate the `pids` controller and the engine host counts the process rlimit per container, the agent container's first process SHALL set its soft and hard process rlimit to the selected process budget before the container's program runs. The engine SHALL apply no process rlimit for the budget: one applied at creation counts every container of the user. Otherwise the process budget SHALL stay unenforced. Memory and CPU SHALL have no fallback.
 
 #### Scenario: Process controller missing on a per-container host
 - **WHEN** a session starts with the default budgets on an engine delegating `cpu` and `memory` but not `pids`, on a host that counts the process rlimit per container
@@ -254,24 +254,6 @@ When the process budget uses the rlimit fallback, each launch SHALL require the 
 - **WHEN** setup smoke or the restricted qualification probe runs inside an agent container on the fallback
 - **THEN** it reads the effective soft and hard process rlimit and requires both to equal the selected budget
 - **AND** it requires the cgroup process interface to be absent or unlimited
-
-### Requirement: Shell containers drop all capabilities and privilege gains
-Every shell container SHALL drop all Linux capabilities and enable container-level no-new-privileges, in all network modes and when the session has a container engine. The wrapper SHALL NOT add a capability back to resolve an incompatibility. A tool that needs a capability SHALL be documented as unsupported.
-
-#### Scenario: Unrestricted shell session starts
-- **WHEN** an explicitly unrestricted shell session starts with shared or isolated state
-- **THEN** its container has zero inheritable, permitted, effective, bounding and ambient capabilities and no-new-privileges set
-- **AND** Bash and Git run with caller-owned persistence
-
-#### Scenario: Engine client works without capabilities
-- **WHEN** a session with a container engine runs `podman info` and creates a child container through its `CONTAINER_HOST`
-- **THEN** the client succeeds without capabilities in the shell container
-- **AND** the documentation states the engine container's own hardening exceptions
-
-#### Scenario: Incompatible tool is documented, not re-privileged
-- **WHEN** a tool inside the session fails only because capabilities or privilege gains are unavailable
-- **THEN** the wrapper adds no capability and does not disable no-new-privileges
-- **AND** the limitation is recorded in the validation record
 
 ### Requirement: Launch inputs on SELinux hosts
 Restricted launches SHALL mount staged release files with `:Z`, and host CA trust SHALL stage a `0400` copy from a labeled directory. On SELinux engines, launches SHALL apply `:Z` to agent-exclusive scratch binds (`/hull-home`, `/hull-scratch`, `scratch_dirs`), label newly created session, project cache, and trusted mirror cache directories with `container_file_t:s0`, and fail closed without relabeling when any mounted existing wrapper-owned directory lacks a container label.
@@ -325,3 +307,40 @@ When a session mounts an ephemeral `/hull-home` in shared-state or read-only-sta
 - **WHEN** a session starts in shared-state or read-only-state mode with a guest-scratch ephemeral `/hull-home` and a nested mount below `$AGENT_HOME` (such as `$AGENT_HOME/.config/<dir>`)
 - **THEN** `/hull-home` starts completely empty with no image-layer files or root-owned caches
 - **AND** intermediate mount-point directories created inside that scratch directory are owned by the mapped caller and removed when the session ends
+
+### Requirement: Agent containers drop all capabilities and privilege gains
+Every agent container SHALL drop all Linux capabilities and enable container-level no-new-privileges, in all network modes and when the session has a container engine. The wrapper SHALL NOT add a capability back to resolve an incompatibility. A tool that needs a capability SHALL be documented as unsupported.
+
+#### Scenario: Unrestricted session starts
+- **WHEN** an explicitly unrestricted session starts with shared or isolated state
+- **THEN** its container has zero inheritable, permitted, effective, bounding and ambient capabilities and no-new-privileges set
+- **AND** The session application and Git run with caller-owned persistence
+
+#### Scenario: Engine client works without capabilities
+- **WHEN** a session with a container engine runs `podman info` and creates a child container through its `CONTAINER_HOST`
+- **THEN** the client succeeds without capabilities in the agent container
+- **AND** the documentation states the engine container's own hardening exceptions
+
+#### Scenario: Incompatible tool is documented, not re-privileged
+- **WHEN** a tool inside the session fails only because capabilities or privilege gains are unavailable
+- **THEN** the wrapper adds no capability and does not disable no-new-privileges
+- **AND** the limitation is recorded in the validation record
+
+### Requirement: Host Git configuration is never mounted
+The wrapper SHALL NOT mount the caller's `~/.gitconfig` or any other host Git configuration file, and a setting naming one SHALL have no effect. A repository's Git identity SHALL come from its own `.git/config` in the workspace.
+
+#### Scenario: Host Git configuration exists
+- **WHEN** a session starts and the host has `~/.gitconfig`
+- **THEN** the generated engine arguments contain no mount of it, and `/hull-home/.gitconfig` does not exist in the session
+
+#### Scenario: Repository identity stays in the workspace
+- **WHEN** a repository declares a Git identity in its `.git/config`
+- **THEN** Git inside the session reads that identity from the workspace
+
+### Requirement: Other agents' state is never mounted
+The wrapper SHALL NOT mount another agent's configuration or state directory, or any path below it, into a session. No setting SHALL change this.
+
+#### Scenario: Another agent's state exists on the host
+- **WHEN** another agent's state directory exists on the host and a session starts
+- **THEN** the generated engine arguments contain no mount whose source or destination lies in that directory
+- **AND** the directory does not exist inside the session

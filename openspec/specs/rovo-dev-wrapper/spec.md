@@ -260,3 +260,14 @@ Wrapper help SHALL come from static files: `help/main.txt` for `--hull-help` and
 
 - **WHEN** a required help file is absent from the checkout or installed copy
 - **THEN** the launcher reports the missing path with reinstall or setup guidance and exits with status 1
+
+### Requirement: Runtime image entrypoint and home
+The runtime image SHALL use `acli` as its entrypoint (invoked by the wrapper with the protected `rovodev` prefix; `--hull-shell` overrides the entrypoint to Bash). Its home SHALL be `/hull-home`, created empty in a layer alongside the `/workspace` working directory, with `HULL_OPAL_CONFIG_DIR=/hull-home/.rovodev`.
+
+#### Scenario: Image entrypoint
+- **WHEN** a container is started from the runtime image
+- **THEN** the entrypoint is `acli`, `HOME` is `/hull-home`, and `/hull-home` contains no baked-in credentials or state files
+
+#### Scenario: Policy tested CLI matches pinned ACLI version
+- **WHEN** the unit suite inspects `Containerfile` and `agent/policies/default.json`
+- **THEN** `ACLI_VERSION` equals `tested.cli` and both architectures have recorded SHA-256 digests
