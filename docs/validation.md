@@ -1,5 +1,35 @@
 # Validation record
 
+## Spec alignment with the reference (2026-12-23)
+
+**Change:** `align-wrapper-specs` in `hull-core`.
+
+**Plan counts.** Before: 18 `before` items (10 different, 1 missing, 1 extra, 6 missing capabilities) and 2 `range` items. After: no `before` items and only the two `range` items of `align-nested-task-limit` (`session-container-engine` "Nested containers have no default task limit" missing and "Nested engine defaults and PID-namespace-safe reconciliation" different).
+
+**Capabilities created:** `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`, each from the reference Purpose and requirements with the wrapper's names.
+
+**Exceptions (`openspec/reference-exceptions.json`):**
+- `container-launcher` "Offline is the default runtime mode" - `omitted`: Rovo Dev declares an authentication method, so the shared rule defaults to provider mode and `Runtime modes with an offline default` states it.
+- `network-egress` "Destination-binding acceptance evidence" - `omitted`: the requirement states the reference repository's acceptance evidence; wrapper adoptions carry their own validation records.
+- `runtime-image` "The runtime image starts Bash" - `omitted`: the Rovo Dev runtime image starts the agent CLI; `rovo-dev-wrapper` states its entrypoint and home.
+- `persistent-state` "Explicit isolated application home", "Private credential directories", "Resolved state paths and isolation scope" and "Shared state by default" - `variant`: the wrapper's native configuration directory is `.rovodev`, and its requirement text names that directory.
+
+**Deleted or moved extras:** "Runtime image entrypoint and home" moved from `runtime-image` to `rovo-dev-wrapper`. The stale `container-isolation` shell-title copy and `windows-launcher` Bash-title copy were replaced by their renamed titles.
+
+**Copies removed from own capabilities:** None; `rovo-dev-wrapper` held no requirement with a product requirement's title or normalized digest.
+
+**Product Purposes:** Every product capability has the reference Purpose with the wrapper's names.
+
+**Defects found:** `tools/legacy-names.py` allowed the old-option citation only with the literal `hull-core` wrapper name, so a wrapper's corrected `hull-opal --container-setup` line failed the check; fixed in `hull-core` commit `90397ea`.
+
+**Checks:**
+- `python3 -I tools/propagate.py ../hull-opal hull-ref-22 HEAD` from `hull-core`: 2 requirement work items, both `range`; exit 0.
+- `openspec validate --specs` in `hull-opal`: 23 passed, 0 failed.
+- `git diff --check`, `python3 -I ../hull-core/tools/legacy-names.py .` and `git diff` title search: passed. The shared `tests/windows/shim_tests.ps1` keeps the pre-`hull-ref-23` test labels until the adoption copies the reference's updated shared file.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs`: passed.
+
+No runner mode covers these specification and document changes.
+
 ## Nested systemd guide (2026-12-23)
 
 The [`hull-ref-22` adoption](#adoption-of-hull-ref-22-2026-12-23) found that the "ARM64 nested systemd check" section of `docs/setup.md` runs `test_systemd_runs_in_nested_containers`, which this wrapper's `tests/test_runtime.py` does not define. The section came with the reference's setup guide, the baseline of `align-opal-docs-and-specs` (design D1), and still held the Rocky Linux sample digest and wording from before the reference's `refresh-rocky-test-sample`. No other wrapper's setup guide has it. This maintenance update removes the section:
