@@ -67,6 +67,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session runs the container engine unless `HULL_OPAL_ENGINE=0`, and that
   sessions on an image store not yet rebuilt start their engine without the
   library's images, instead of without an engine.
+- **ARM64 nested systemd check removed from the setup guide.** The section
+  ran `test_systemd_runs_in_nested_containers`, which this wrapper's runtime
+  tests do not define. `docs/toolchains.md` shows how to run a systemd
+  container from a session.
 
 ## [1.2.0]
 
