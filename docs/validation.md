@@ -9,12 +9,34 @@ That covers `v1.2.0` and `main` as pushed on 2026-12-23, both with ACLI
 [Change: allow-opal-acli-plugin-download (2026-12-18)](#change-allow-opal-acli-plugin-download-2026-12-18)
 left to the operator.
 
-The report does not separate that record's two pending Windows checks:
-the `--hull-netlog` line for `acli.atlassian.com:443` and a second session
-that reuses the plugin cache. At the user's request they close with this
-item. The plugin download of the operator smoke test on 2026-12-18 already
-went through the proxy, which admits only the profile's hosts, and its
-diagnostics listed no denied Atlassian host.
+That record's two pending Windows checks close too. On 2026-12-23 the
+operator ran `hull-opal --hull-netlog --follow` from PowerShell during a
+provider session on Windows. The report does not name the installed
+release. The excerpt, from 12:17:23 to 12:18:55 local time, lists 13
+connections, each opened and closed, and no denial:
+
+| Destination | Connections | Admitted by |
+| --- | --- | --- |
+| `api.statsig.com:443` | 2 | `rovodev-account` profile |
+| `api.atlassian.com:443` | 4 | `rovodev-account` profile |
+| `mcp.atlassian.com:443` | 5 | `rovodev-account` profile |
+| `as.atlassian.com:443` | 1 | `rovodev-account` profile |
+| `raw.githubusercontent.com:443` | 1 (355,874 bytes in) | Tunnel grant `0f2fb851` |
+
+`hull-opal --hull-acl list` for the same project lists `0f2fb851` as the
+tunnel grant for `raw.githubusercontent.com:443`, with its full-access
+warning. The id is what `tunnel_entry()` in `network/mirror_policy.py`
+gives that grant: the first eight hex digits of the SHA-256 of
+`tunnel:raw.githubusercontent.com`. The operator
+granted it because Rovo Dev tries to reach that host, as almost every agent
+CLI does. The shipped policy still leaves it out.
+
+The log has no `acli.atlassian.com` connection, so the session downloaded
+no plugin. The operator confirmed that a new session reuses the downloaded
+plugin: the cache reuse check passed. Only a download reaches
+`acli.atlassian.com:443`; the operator smoke test of 2026-12-18 shows one,
+through the proxy, with no denied Atlassian host. `--hull-netlog --follow`
+itself works from the Windows entry.
 
 This also resolves the real-account follow-up of
 [Agent CLI update (2026-12-20)](#agent-cli-update-2026-12-20).
@@ -407,7 +429,7 @@ Follow-up after closure:
 
 - On the Windows host (smoke test passed 2026-12-18; two checks closed 2026-12-23): rerun setup from the updated checkout, so the managed installation activates `rovodev-2026-12-18-v4` and qualifies its identity. Then start a provider session in a project with an empty plugin cache, confirm that the plugin downloads into the guest cache and that `--hull-netlog` shows `acli.atlassian.com:443` allowed, and confirm that a second session reuses the cache.
   - Operator smoke test (2026-12-18, Windows Podman Machine, real account): the managed installation reported `status=locally-qualified` with `policy=rovodev-2026-12-18-v4 0b5c9b4b95e5208acc67695fa12911535a9b23df922c6e19f38500b36b7ada21`. A provider session in a project with an empty plugin cache printed `Downloading new Rovo Dev version...`, then the Rovo Dev session started and ended normally with its `--restore` hint. The sanitized egress diagnostics listed one `policy-denied` connection to `raw.githubusercontent.com:443` and the closing `transport-closed` record, and no denial for an Atlassian host. The plugin `202612.18.1` names that host in its bundled `genai_prices` package (optional price data refresh) and `git-ai` binary (self-update through `install.sh`). The caller was not identified; the destination stays denied as optional traffic, like Sentry.
-  - Closed on 2026-12-23 without a separate report: the `--hull-netlog` record for `acli.atlassian.com:443` and a second session that reuses the cache without a download. See "Real-account checks (2026-12-23)" above.
+  - Closed on 2026-12-23: a second session reuses the cache without a download (operator-confirmed; its `--hull-netlog` lists no `acli.atlassian.com` connection). The `acli.atlassian.com:443` line appears only with a download, which the smoke test above shows. See "Real-account checks (2026-12-23)" above.
 - On WSL or the native Linux host (pending): `bash tests/run-runtime.sh --qualification` and `bash tests/run-runtime.sh --network` with the wrapper image, against the new policy identity.
 - With separate operator authorization: authenticated Rovo Dev use in provider mode: passed, see "Real-account checks (2026-12-23)" above.
 
