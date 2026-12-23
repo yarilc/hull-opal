@@ -1,5 +1,31 @@
 # Validation record
 
+## Adoption of `hull-ref-22`: 2026-12-23
+
+**Adopted.** `hull-core` tag `hull-ref-22`, commit `439f7409ac242912037f36332bb44010534fdf12`, from `hull-ref-21`. `tools/propagate.py` copied three changed shared files, with none added or removed: `tests/guard_runtime_fixture.py`, `tests/test_session.py` and `tests/test_setup.py`. The `tests/test_reference_copy.py` manifest moved to the tag, and the tag and commit moved in `AGENTS.md`, `README.md` and `docs/network-contract.md`. The plan printed no `review:` or `migration:` line.
+
+**Evidence.** The [reference validation](https://github.com/yarilc/hull-core/blob/a0bd1ece3745ae9e3ceeb2b08eb60c03f32c9821/docs/validation.md#tag-hull-ref-22-2026-12-22) holds the reference's checks of the shared files. Its one reference change, `host-runs-on-wsl-and-macos`, has no spec in this wrapper, and its changelog entry concerns only the reference's setup guide. The adoption checklist used map SHA-256 `d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56`.
+
+**Found during the adoption.** The "ARM64 nested systemd check" section of `docs/setup.md` runs `test_systemd_runs_in_nested_containers`, which this wrapper's `tests/test_runtime.py` does not define. The adoption does not cause it; the shared memory lists it as open.
+
+**Session.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, Python 3.11.2, with the workspace on `virtiofs` and `/tmp` `noexec`, and a rootless Podman 6.2.1 engine over TCP without registry access. A subagent on a cheaper, faster model ran a prepared script with private workspace `HULL_TEST_TMPDIR` and `TMPDIR` directories and one log per command. Its report was checked against the logs. None of these checks used the container engine.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 62 tests. |
+| Beyond the checklist: `python3 -m unittest tests.test_setup_wrapper`, which imports the copied `tests/test_setup.py` | Passed: 13 tests. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| Reference renderer, `--check --target ../hull-opal --tag hull-ref-22` | Passed. |
+| `git diff --check` | Passed, on the working tree before the commit. |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable: `localhost/hull-opal:latest` is absent, and the session engine cannot resolve the image registry to build it. |
+| CI-equivalent packaging dry-run at adoption commit `82d2265c159b533b6861ac4351b50b8cd01927a6` | Passed (`--source-repository yarilc/hull-opal`, `--source-revision 82d2265c159b533b6861ac4351b50b8cd01927a6`, `SOURCE_DATE_EPOCH=1797984825`, `sha256sum -c SHA256SUMS` OK). `Verified hull-opal-v1.2.0.tar.gz and hull-opal-v1.2.0.zip (90 files): identical trees, manifest complete, --hull-version and --hull-help passed`. The temporary archives were removed. |
+| `python3 -I .github/scripts/privacy.py staged` and `check --ref refs/heads/adopt-hull-ref-22` | Passed. |
+
+Follow-up after closure:
+
+- On WSL or the macOS Podman Machine, from `hull-core`, at the next product release: `bash tools/adoption-run.sh ../hull-opal hull-ref-15 <new reference>` (pending). It runs `--setup-runtime` and the other runner modes in full.
+- Check hosted CI after the operator pushes the merge.
+
 ## Change: host-runs-on-wsl-and-macos (2026-12-22)
 
 On SELinux engines, the runtime runner disables labels for the container
