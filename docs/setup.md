@@ -276,8 +276,8 @@ image without networking. Failed recipe/package acquisition does not change
 pins automatically; resolve the reported maintenance stage and rerun.
 Unrestricted mode skips the guard and toolchain.
 
-Every mode also gets the session container engine image, which sessions run
-when the toolchain library holds image toolchains. Setup builds it from
+Every mode also gets the session container engine image, which every session
+runs unless `HULL_OPAL_ENGINE=0`. Setup builds it from
 `launcher/engine/Containerfile` on a digest-pinned `quay.io/podman/stable`
 `-immutable` tag, with no network access in the build, and tags it
 `<engine image>:setup-<release>`. It reuses the previous engine image when the
@@ -617,10 +617,11 @@ library. Before it prepares anything, setup checks that marker:
   `--hull-toolchain add <recipe.json>`.
 
 Until the store is rebuilt, `--hull-toolchain add`, `restore` and `verify`
-refuse image toolchains, and sessions start without a container engine and
-warn. Rolling back to an earlier release keeps working, because its engine
-reads the new store; its toolchain command marks the store `true` again,
-though, so moving forward afterwards needs the rebuild once more.
+refuse image toolchains, and sessions start their container engine without
+the library's image store and warn. Rolling back to an earlier release keeps
+working, because its engine reads the new store; its toolchain command marks
+the store `true` again, though, so moving forward afterwards needs the rebuild
+once more.
 
 The previous release is retained. For rollback, stop setup updates, take the
 same installation lock, inspect the previous release and its `setup.json`, then
