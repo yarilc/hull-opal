@@ -132,25 +132,6 @@ Both setup modes SHALL display the online logical CPUs and total memory visible 
 - **WHEN** the user runs `<name> --hull-help` from the copy that `--hull-install` created
 - **THEN** the common wrapper help comes from that copy
 
-### Requirement: Arguments reach Bash unchanged
-Each argument given to the entry SHALL reach Bash in the session as the same string, in the same order, including empty values, spaces, quotes, backslashes and non-ASCII text. No argument value SHALL appear on the `wsl.exe` command line. Arguments whose encoded form exceeds 32766 characters, the largest value one Windows environment variable carries through WSL on both PowerShell versions, SHALL fail with status 1 before WSL runs. An argument that is a PowerShell array SHALL be refused.
-
-#### Scenario: Quotes and empty values
-- **WHEN** the user runs `<name>.ps1 -c 'printf "<%s>" "$@"' x '' 'a "b" c\'`
-- **THEN** Bash receives `-c`, the script, `x`, an empty string and `a "b" c\` as separate arguments
-
-#### Scenario: Non-ASCII argument
-- **WHEN** an argument contains `è` and an emoji
-- **THEN** Bash receives the same UTF-8 text
-
-#### Scenario: Oversized arguments
-- **WHEN** the encoded arguments exceed 32766 characters
-- **THEN** the entry exits with status 1 naming the limit, and WSL runs nothing
-
-#### Scenario: Unquoted comma
-- **WHEN** the user passes `a,b` unquoted, which PowerShell turns into an array
-- **THEN** the entry exits with status 1 asking to quote the argument
-
 ### Requirement: Environment forwarded by name to the distribution
 The entry SHALL forward to the launcher in the distribution, with unchanged values: valid `<P>_*` variables except `<P>_WSL_*` and `<P>_WINDOWS_*`; the profile's configuration-directory variable holding a distribution path; its approval-bypass, credential, and `native.forwarded_env` variables; and `<P>_ENV_VARS`. It SHALL forward no other Windows variable, ignore `WSLENV`, block reserved/Podman control names (`CONTAINERS_*`, `PODMAN_*`), and restore the PowerShell environment afterward.
 
@@ -334,7 +315,7 @@ On Windows the entry SHALL pass `<P>_NETWORK` unset, `unrestricted`, `offline`, 
 - **THEN** the session has its container engine in the machine and runs the image offline
 
 #### Scenario: Mirror session and qualification
-- **WHEN** a reference setup in the machine prepares mirror networking and the operator invokes the entry to qualify or launch it
+- **WHEN** a wrapper setup in the machine prepares mirror networking and the operator invokes the entry to qualify or launch it
 - **THEN** qualification runs through the machine's normal restricted path and the launched session reports `network mode=mirror`
 - **AND** `--hull-mirror` arguments reach the host management command in the same machine
 
@@ -351,7 +332,7 @@ On Windows the entry SHALL pass `<P>_NETWORK` unset, `unrestricted`, `offline`, 
 The bootstrap SHALL exit with status 1, before running the managed command, when the release's saved preferences enable Podman delegation, and SHALL ask to rerun setup from Windows, which removes the setting. Saved unrestricted, offline, mirror and provider networking SHALL be accepted.
 
 #### Scenario: Saved delegation
-- **WHEN** a release saved delegation, for example because setup ran from a Linux shell in the machine
+- **WHEN** a release saved delegation, for example because setup ran from a Linux session in the machine
 - **THEN** every launch through the entry exits with status 1 before any Podman command, asking to rerun `<name>.ps1 --hull-setup`
 
 #### Scenario: Saved offline networking
@@ -484,3 +465,22 @@ The Windows entry SHALL print the detailed help of `--hull-toolchain`, `--hull-m
 #### Scenario: Help form with extra arguments
 - **WHEN** the user runs `<name>.ps1 --hull-mirror help npm`
 - **THEN** the entry does not print local help and handles the arguments as an ordinary management command invocation
+
+### Requirement: Arguments reach the session unchanged
+Each argument given to the entry SHALL reach the session application as the same string, in the same order, including empty values, spaces, quotes, backslashes and non-ASCII text. No argument value SHALL appear on the `wsl.exe` command line. Arguments whose encoded form exceeds 32766 characters, the largest value one Windows environment variable carries through WSL on both PowerShell versions, SHALL fail with status 1 before WSL runs. An argument that is a PowerShell array SHALL be refused.
+
+#### Scenario: Quotes and empty values
+- **WHEN** the user runs `<name>.ps1 -c 'printf "<%s>" "$@"' x '' 'a "b" c\'`
+- **THEN** the session application receives `-c`, the script, `x`, an empty string and `a "b" c\` as separate arguments
+
+#### Scenario: Non-ASCII argument
+- **WHEN** an argument contains `è` and an emoji
+- **THEN** the session application receives the same UTF-8 text
+
+#### Scenario: Oversized arguments
+- **WHEN** the encoded arguments exceed 32766 characters
+- **THEN** the entry exits with status 1 naming the limit, and WSL runs nothing
+
+#### Scenario: Unquoted comma
+- **WHEN** the user passes `a,b` unquoted, which PowerShell turns into an array
+- **THEN** the entry exits with status 1 asking to quote the argument

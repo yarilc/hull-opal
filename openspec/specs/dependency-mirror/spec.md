@@ -146,7 +146,7 @@ The mirror SHALL persist complete HTTP 200 artifact responses in a bounded cross
 - **THEN** published entries appear atomically only after complete byte verification, active readers finish streaming safely across concurrent evictions, abandoned partial files are reclaimed without disrupting live writers, and disk usage and entry count remain bounded within the configured limits
 
 #### Scenario: Read-only state mode reuses warm cache without writing
-- **WHEN** `HULL_OPAL_READONLY_STATE=1` is set on a mirror- or provider-mode launch
+- **WHEN** `<P>_READONLY_STATE=1` is set on a mirror- or provider-mode launch
 - **THEN** an existing valid trusted mirror cache is mounted read-only (`/cache:ro`) so warm hits are served without updating timestamps, writing new entries, or running eviction
 - **AND** if the persistent mirror cache directory does not exist, the launcher does not create it and the proxy uses its disposable per-session `/logs/cache` directory
 

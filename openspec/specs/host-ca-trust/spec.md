@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Controls whether the Claude Container wrapper exposes a host CA certificate bundle to tools running inside the container, and which bundle is used.
+Controls whether a wrapper exposes a host CA certificate bundle to tools running inside the container, and which bundle is used.
 
 ## Requirements
 
