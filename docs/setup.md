@@ -827,27 +827,6 @@ mirror profiles from protected guest paths (for example from the standalone
 toolchain kit repositories' `aarch64` recipes and mirror profiles) using
 `--hull-toolchain add <recipe.json>` and `--hull-mirror add <profile.json>`.
 
-### ARM64 nested systemd check
-
-From the guest, prepare the disposable upstream Rocky Linux 9 init image and
-verify that Podman selected Linux ARM64. Its default command is `/sbin/init`.
-The guest's launch engine must delegate a cgroup v2 subtree with the systemd
-cgroup manager for this check.
-
-```bash
-sample=docker.io/rockylinux/rockylinux:9-ubi-init@sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052
-podman pull "$sample"
-podman image inspect --format '{{.Os}}/{{.Architecture}}' "$sample"
-HULL_RUNTIME_TESTS=1 HULL_TEST_SYSTEMD_SAMPLE="$sample" \
-  python3 -m unittest discover -s tests -p test_runtime.py -k test_systemd_runs_in_nested_containers
-```
-
-Run the check from the checkout inside the guest with the runtime and
-session-engine images prepared. It imports the exact local image, starts a
-nested systemd container, and checks a unit and its journal. The platform and
-manifest digest are published in the
-[Rocky Linux ARM64 manifest](https://hub.docker.com/layers/rockylinux/rockylinux/9-ubi-init/images/sha256-6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052).
-
 ## Readiness and authentication
 
 Setup smoke-checks the actual installed wrapper with the selected state,

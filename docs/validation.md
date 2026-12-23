@@ -1,5 +1,33 @@
 # Validation record
 
+## Nested systemd guide (2026-12-23)
+
+The [`hull-ref-22` adoption](#adoption-of-hull-ref-22-2026-12-23) found that the "ARM64 nested systemd check" section of `docs/setup.md` runs `test_systemd_runs_in_nested_containers`, which this wrapper's `tests/test_runtime.py` does not define. The section came with the reference's setup guide, the baseline of `align-opal-docs-and-specs` (design D1), and still held the Rocky Linux sample digest and wording from before the reference's `refresh-rocky-test-sample`. No other wrapper's setup guide has it. This maintenance update removes the section:
+
+- The systemd runtime cases stay in the reference, as in the other wrappers. The reference's runs are the evidence for the requirement "Systemd in nested containers" of `session-container-engine`, and its release run on the macOS Podman Machine covers Linux ARM64.
+- The container-tests section of `docs/toolchains.md` shows how to run a systemd container from a session, as the scenario "Systemd containers documented" states.
+- No document linked to the removed heading.
+
+`CHANGELOG.md` gains a `Fixed` entry under `[Unreleased]` for the setup guide.
+
+No code, test or spec changes. The reference's setup guide keeps its section, because the reference defines the test.
+
+**Session.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, Python 3.11.2, with the workspace on `virtiofs` and `/tmp` `noexec`. Two subagents on a cheaper, faster model ran the checks in parallel from prepared scripts, each with its own scratch directory and log. Their reports were checked against the logs. None of these checks used the container engine.
+
+| Check | Result |
+| --- | --- |
+| `git diff --check main HEAD`, and the reference's `tools/legacy-names.py` on the wrapper | Passed. |
+| `git grep` at `HEAD` for the test name, `HULL_TEST_SYSTEMD_SAMPLE`, "ARM64 nested systemd" and the section's anchor, outside `docs/validation.md` and archived changes | Passed: only the new changelog entry names them. |
+| `HULL_TEST_TMPDIR=<scratch directory> python3 -B -m unittest -v tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_release_packaging`: the host unit modules of the adoption checklist, and the changelog tests | Passed: 92 tests, none skipped. |
+| `package_release.py --output-dir <scratch directory> --source-repository yarilc/hull-opal --source-revision <HEAD>`, `sha256sum -c SHA256SUMS`, then `package_release.py --verify-archives <scratch directory>` | Passed: `hull-opal-v1.2.0.tar.gz` and `hull-opal-v1.2.0.zip`, 90 files, identical trees with a complete manifest and resolved local links and headings; `--hull-version` and `--hull-help` of the extracted product passed. |
+| `privacy.py staged` before each commit, and `privacy.py check --ref refs/heads/remove-opal-nested-systemd-guide` | Passed. |
+
+No runner mode or other check covers these files, so none is unavailable.
+
+### Follow-up after closure
+
+- Check hosted CI after the operator pushes `main`.
+
 ## Real-account checks (2026-12-23)
 
 The operator reported that they tested every version of `hull-opal` pushed
