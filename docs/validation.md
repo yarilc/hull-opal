@@ -1,5 +1,31 @@
 # Validation record
 
+## Stale engine wording (2026-12-23)
+
+The [`hull-ref-21` adoption](#adoption-of-hull-ref-21-2026-12-22) of the reference found text that still tied the session engine to the images of the toolchain library. A search of the family's current documents and specs by this update found the rest. Since `always-start-session-engine`, every session starts the engine unless `HULL_OPAL_ENGINE=0`. This maintenance update corrects:
+
+- `docs/setup.md`: the engine image paragraph said that sessions run the engine when the toolchain library holds image toolchains.
+- `docs/setup.md`: the sentence on sessions before the one-time image store rebuild. They start their engine without the library's image store and warn, as the scenario "Store written for fuse-overlayfs" of `session-container-engine` states, instead of starting without an engine.
+
+`CHANGELOG.md` gains a `Fixed` entry under `[Unreleased]` for the setup guide.
+
+No code or test changes. The behavior is the one `hull-ref-21` brought.
+
+A subagent on a cheaper, faster model ran the unit command from a prepared script, with its own scratch directory and one log per wrapper. Its report was checked against the logs. The other checks ran in the working session. None used the container engine.
+
+| Check | Result |
+| --- | --- |
+| Reference `tools/legacy-names.py` on the wrapper, and `git diff --check main HEAD` | Passed. |
+| `render_docs.py --check --target ../hull-opal --tag hull-ref-22`, with the renderer of `hull-ref-22` | Passed. The renderer of `hull-core` `main` reports `docs/toolchains.md` as out of date, because `align-nested-task-limit` changed its template after the tag; the next adoption brings it. |
+| `HULL_TEST_TMPDIR=<scratch directory> python3 -B -m unittest -v tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_release_packaging`: the host unit modules of the adoption checklist, and the changelog tests | Passed: 92 tests, none skipped. |
+| `privacy.py staged` before each commit, and `privacy.py check --ref refs/heads/fix-stale-engine-wording` | Passed. |
+
+No runner mode or other check covers these files, so none is unavailable.
+
+### Follow-up after closure
+
+- Check hosted CI after the operator pushes `main`.
+
 ## Adoption of `hull-ref-22`: 2026-12-23
 
 **Adopted.** `hull-core` tag `hull-ref-22`, commit `439f7409ac242912037f36332bb44010534fdf12`, from `hull-ref-21`. `tools/propagate.py` copied three changed shared files, with none added or removed: `tests/guard_runtime_fixture.py`, `tests/test_session.py` and `tests/test_setup.py`. The `tests/test_reference_copy.py` manifest moved to the tag, and the tag and commit moved in `AGENTS.md`, `README.md` and `docs/network-contract.md`. The plan printed no `review:` or `migration:` line.

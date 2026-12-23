@@ -61,6 +61,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Document the ACLI login request for unauthenticated Rovo Dev commands and
   `hull-opal --hull-version` for the wrapper version.
 
+### Fixed
+
+- **Session engine in the setup guide.** `docs/setup.md` states that every
+  session runs the container engine unless `HULL_OPAL_ENGINE=0`, and that
+  sessions on an image store not yet rebuilt start their engine without the
+  library's images, instead of without an engine.
+
 ## [1.2.0]
 
 ### Added
