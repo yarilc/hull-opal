@@ -28,6 +28,12 @@ No runner mode or other check covers these files, so none is unavailable.
 
 - Check hosted CI after the operator pushes `main`.
 
+### Hosted CI after the push (2026-12-23)
+
+The user pushed `main` at the merge `38e475a` (`38e475a0f00575ea898476c1f208f07928b8727f`) of this update. On 2026-12-23, `git ls-remote` over HTTPS showed the published `main` equal to the local one, and only `main` on the remote. Through the public GitHub API, `actions/runs?head_sha=<commit>` and `actions/runs/<id>/jobs` show the `CI` run [`51364178603`](https://github.com/yarilc/hull-opal/actions/runs/51364178603) (`push` event). It passed on attempt 1: its `verify` job completed with success at 2026-12-23T15:11:43Z, with all 12 steps passed and none skipped, including the privacy check, `Host unit tests` and `Release packaging dry-run`.
+
+The merged local branch `remove-opal-nested-systemd-guide` was deleted after the run passed.
+
 ## Real-account checks (2026-12-23)
 
 The operator reported that they tested every version of `hull-opal` pushed
