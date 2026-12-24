@@ -27,17 +27,6 @@ The runtime image SHALL provide the `nano` terminal editor through the `nano` co
 - **WHEN** a user runs `nano --version` in a container started from the runtime image
 - **THEN** nano reports its version and exits successfully
 
-### Requirement: The runtime image sets the default editor
-The runtime image SHALL set the `EDITOR` and `VISUAL` environment variables to `nano`, so commands that open an editor use it without further configuration.
-
-#### Scenario: Editor variables inside the container
-- **WHEN** a user runs `echo "$EDITOR" "$VISUAL"` in a container started from the runtime image
-- **THEN** both values are `nano`
-
-#### Scenario: Host editor is not forwarded
-- **WHEN** the host sets `EDITOR` to an editor that the runtime image does not provide
-- **THEN** the container still sets `EDITOR` and `VISUAL` to `nano`
-
 ### Requirement: Runtime image inputs are pinned
 The image recipe SHALL install no OpenSpec CLI and SHALL reference the base image by registry digest, using the same pinned base as the other wrappers, so that default toolchains verified on that base stay shared across the family. Any agent CLI or npm package it installs SHALL come from pinned inputs. No floating tag, `latest` specifier or version range SHALL select an image input.
 
@@ -148,3 +137,17 @@ The runtime image and the session container engine image SHALL remain separate i
 #### Scenario: Required engine image is missing
 - **WHEN** a session starts without the engine opt-out and the engine image is missing
 - **THEN** the launch stops with guidance to rerun setup or set the engine opt-out, before the application starts
+
+### Requirement: The runtime image home and working directory
+The runtime image SHALL set `HOME=/hull-home`, created in a layer, and use `/workspace` as its working directory. The image home SHALL hold no credentials.
+
+#### Scenario: Image home
+- **WHEN** a container is started from the runtime image
+- **THEN** `HOME` is `/hull-home`, the working directory is `/workspace`, and `/hull-home` holds no credentials
+
+### Requirement: The runtime image provides the common toolset
+The runtime image SHALL install the Debian packages `bash`, `bzip2`, `ca-certificates`, `coreutils`, `curl`, `diffutils`, `file`, `findutils`, `gawk`, `git`, `grep`, `jq`, `less`, `patch`, `podman`, `procps`, `ripgrep`, `sed`, `tar`, `unzip`, `util-linux`, `xz-utils` and `zip`. Python 3, Bubblewrap and `nano` have requirements of their own.
+
+#### Scenario: Common toolset
+- **WHEN** the image recipe is inspected
+- **THEN** it installs every listed package
