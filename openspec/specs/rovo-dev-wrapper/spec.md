@@ -85,39 +85,18 @@ The runtime image SHALL install an official ACLI binary matching the container a
 
 ### Requirement: Private Rovo Dev state
 
-The wrapper SHALL persist `.rovodev` and `.config/acli` in private caller-owned state by default and SHALL keep the downloaded plugin runtime `.local/share/acli` as an executable profile guest cache directory (`native.cache_dirs`, `exec: true`) on native Linux guest storage, never on the host. `HULL_OPAL_STATE_DIR` and `HULL_OPAL_CONFIG_DIR` SHALL be supported without copying credentials into the image. Toolchain state SHALL NOT shadow these paths; a conflict SHALL stop the launch.
+The wrapper SHALL declare Rovo Dev's persistent state as `.rovodev` and `.config/acli`, and its downloaded plugin runtime `.local/share/acli` as an executable profile guest cache directory (`native.cache_dirs`, `exec: true`).
 
-#### Scenario: Shared native state
+#### Scenario: Rovo Dev state paths
 
-- **WHEN** no isolated state or configuration override is selected
-- **THEN** the wrapper mounts the validated host `.rovodev` and `.config/acli` directories at `/hull-home/.rovodev` and `/hull-home/.config/acli` inside the session
-- **AND** the non-root caller can traverse intermediate parent directories and read and write inside both paths
+- **WHEN** a session starts in shared state mode
+- **THEN** the wrapper mounts host `.rovodev` at `/hull-home/.rovodev` and host `.config/acli` at `/hull-home/.config/acli` inside the session
 
 #### Scenario: Plugin runtime on the executable guest cache
 
 - **WHEN** a session starts in shared or isolated state mode
-- **THEN** `/hull-home/.local/share/acli` is mounted read/write without `noexec` from the project's native guest cache for that state scope, and the host `~/.local/share/acli` is neither mounted nor created
+- **THEN** `/hull-home/.local/share/acli` is backed by the project's native guest cache for that state scope, and the host `~/.local/share/acli` is neither mounted nor created
 - **AND** downloaded plugin binaries execute there and stay available to later sessions of the same project
-
-#### Scenario: Read-only state keeps the plugin runtime in scratch
-
-- **WHEN** the operator sets `HULL_OPAL_READONLY_STATE=1`
-- **THEN** `/hull-home/.local/share/acli` is a fresh per-session guest scratch directory, and the project's persistent guest cache is neither mounted nor changed
-
-#### Scenario: Isolated state
-
-- **WHEN** the operator selects a valid `HULL_OPAL_STATE_DIR`
-- **THEN** Rovo Dev state remains inside that private isolated home and the wrapper rejects a conflicting configuration override
-
-#### Scenario: Unsafe state
-
-- **WHEN** selected state is not private, is not caller-owned, or escapes its permitted root
-- **THEN** the wrapper stops before starting the application and does not repair permissions automatically
-
-#### Scenario: Toolchain state does not shadow wrapper state
-
-- **WHEN** an operator adds a toolchain recipe whose declared state overlaps the wrapper's configuration directory, `.config/acli`, or the `.local/share/acli` guest cache directory
-- **THEN** the recipe check or the launch-time conflict gate names the path and its owner and the session does not start with that state mount
 
 ### Requirement: Restricted provider networking
 
@@ -176,12 +155,12 @@ The portable spike tool SHALL use a disposable home and avoid authentication by 
 - **WHEN** the operator explicitly selects authenticated probes
 - **THEN** the tool identifies the boundary before login and keeps credentials and sensitive payloads out of its report
 
-### Requirement: Runtime image entrypoint and home
-The runtime image SHALL use `acli` as its entrypoint (invoked by the wrapper with the protected `rovodev` prefix; `--hull-shell` overrides the entrypoint to Bash). Its home SHALL be `/hull-home`, created empty in a layer alongside the `/workspace` working directory, with `HULL_OPAL_CONFIG_DIR=/hull-home/.rovodev`.
+### Requirement: Runtime image entrypoint
+The runtime image SHALL use `acli` as its entrypoint (invoked by the wrapper with the protected `rovodev` prefix; `--hull-shell` overrides the entrypoint to Bash) and SHALL set `HULL_OPAL_CONFIG_DIR=/hull-home/.rovodev`.
 
 #### Scenario: Image entrypoint
 - **WHEN** a container is started from the runtime image
-- **THEN** the entrypoint is `acli`, `HOME` is `/hull-home`, and `/hull-home` contains no baked-in credentials or state files
+- **THEN** the entrypoint is `acli` and the image sets `HULL_OPAL_CONFIG_DIR=/hull-home/.rovodev`
 
 #### Scenario: Policy tested CLI matches pinned ACLI version
 - **WHEN** the unit suite inspects `Containerfile` and `agent/policies/default.json`
