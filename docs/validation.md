@@ -30,6 +30,26 @@
 
 No runner mode covers these specification and document changes.
 
+### Fixes after verification (2026-12-24)
+
+**Housekeeping.** Branch `align-wrapper-specs-fixes` from `main`. Product specs take the reference texts of group 10: "Transparent invocation and terminal handling", the renamed "Runtime modes with a profile default", and the seven requirements added to `container-launcher`, `network-egress` and `shared-launcher` ("Approval bypass preference validation", "Launch verification boundaries are documented", "Workspace-index container names", "Owned container identity evidence", "Interrupted creation reconciliation", "Agent session settings win over toolchain variables" and "Other provider upstreams need named profiles").
+
+**Own-capability decisions.**
+- **Removed restatements:** "Skills integration" (`storage-classes/Centralized read-only global skills opt-in`, `workspace-mounts/Default workspace mount`); "Shared isolation boundary" (`container-isolation/Agent containers drop all capabilities and privilege gains`, `container-isolation/Read-only system and caller identity`, `container-launcher/Owned container lifecycle`); "Static rendered management help" (`wrapper-help/Single rendered help source`, `wrapper-help/Help without prerequisites`, `shared-launcher/Static agent help text`, `container-launcher/Side effect free wrapper help`).
+- **Split:** "Managed Rovo Dev approval preference" keeps `HULL_OPAL_YOLO` control of Rovo Dev's `--yolo` flag and the direct-launch native-approval rule; its setup default, preference precedence and boolean validation are in `container-setup/Optional authority requires deliberate selection`, `container-setup/Persistent non-secret managed launch preferences` and `container-launcher/Approval bypass preference validation`. "Scope of Rovo Dev YOLO mode" keeps the native permission-flag scope; the outer boundary is in `container-isolation/Shell options do not weaken the network boundary`.
+- **Agent rules kept:** "Rovo Dev command dispatch", "Reproducible native CLI installation", "Private Rovo Dev state", "Restricted provider networking", "Diagnostic spike confidentiality" and "Runtime image entrypoint and home".
+
+**Exception reasons edited.** `container-launcher` "Offline is the default runtime mode" names "Runtime modes with a profile default". `runtime-image` "The runtime image starts Bash" names `rovo-dev-wrapper` "Runtime image entrypoint and home", which states the `acli` entrypoint and `/hull-home`; the requirement already held and was reviewed.
+
+**Checks.**
+- `python3 -I tools/propagate.py ../hull-opal hull-ref-22 HEAD` from `hull-core`: `requirement work: 2`, both `range` (`session-container-engine` "Nested containers have no default task limit" missing and "Nested engine defaults and PID-namespace-safe reconciliation" different).
+- `openspec validate --specs`: 23 passed, 0 failed.
+- `git diff --check`, `python3 -I ../hull-core/tools/legacy-names.py .` and the title search outside archive and validation record: passed.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-fixes`: passed.
+- Own-capability check: no restatement remains; each split states only the agent's part; an own requirement states the `acli` entrypoint of `Containerfile`.
+
+No runner mode covers these specification and document changes.
+
 ## Nested systemd guide (2026-12-23)
 
 The [`hull-ref-22` adoption](#adoption-of-hull-ref-22-2026-12-23) found that the "ARM64 nested systemd check" section of `docs/setup.md` runs `test_systemd_runs_in_nested_containers`, which this wrapper's `tests/test_runtime.py` does not define. The section came with the reference's setup guide, the baseline of `align-opal-docs-and-specs` (design D1), and still held the Rocky Linux sample digest and wording from before the reference's `refresh-rocky-test-sample`. No other wrapper's setup guide has it. This maintenance update removes the section:

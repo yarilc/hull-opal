@@ -37,49 +37,22 @@ The wrapper SHALL invoke `acli rovodev` and forward user arguments in their orig
 - **THEN** the wrapper dispatches that request without adding the YOLO option
 
 ### Requirement: Managed Rovo Dev approval preference
+`HULL_OPAL_YOLO` SHALL control automatic insertion of Rovo Dev's `--yolo` approval flag for an ordinary session. With no saved preference and no override, the wrapper SHALL use native approvals unless the caller passes a native option.
 
-The wrapper SHALL use `HULL_OPAL_YOLO` to control automatic insertion of Rovo Dev's approval flag. Basic setup SHALL save the preference as enabled. Advanced setup SHALL offer it as a choice. A caller-provided value SHALL take precedence over a saved preference.
+#### Scenario: Preference enabled or disabled
+- **WHEN** the operator sets `HULL_OPAL_YOLO` to an enabled or disabled value
+- **THEN** the wrapper enables or disables `--yolo` insertion for that invocation, overriding any saved preference
 
-#### Scenario: Existing saved preferences
-
-- **WHEN** an existing installation with `yolo=false` launches with the updated wrapper and no environment override
-- **THEN** the wrapper applies the saved disabled preference
-- **AND** when the operator completes basic setup, subsequent managed launches default to `yolo=true`
-
-#### Scenario: Advanced setup choice
-
-- **WHEN** the operator selects an approval preference during advanced setup
-- **THEN** the chosen preference is saved and used by later managed launches without an environment override
-
-#### Scenario: Environment control
-
-- **WHEN** the operator sets `HULL_OPAL_YOLO` to `1`, `true`, or `yes`
-- **THEN** the wrapper enables automatic insertion for that invocation
-- **AND** `0`, `false`, `no`, and an explicitly empty value disable insertion, with boolean words matched case-insensitively
-
-#### Scenario: Invalid preference
-
-- **WHEN** an invocation supplies a value outside the supported boolean forms
-- **THEN** the wrapper reports the invalid `HULL_OPAL_YOLO` before engine operations
-
-#### Scenario: Direct launch with no environment override
-
+#### Scenario: Direct launch with no override
 - **WHEN** the operator invokes the wrapper without managed preferences or a `HULL_OPAL_YOLO` override
 - **THEN** the wrapper uses native approvals unless the caller passes a native option
 
 ### Requirement: Scope of Rovo Dev YOLO mode
-
-Opal's YOLO preference SHALL use the native Rovo Dev permission flag for file operations and Bash commands. Hull's existing runtime isolation and network policy SHALL apply in sessions with YOLO enabled.
+Opal's YOLO preference SHALL use the native Rovo Dev permission flag for file operations and Bash commands.
 
 #### Scenario: Permissions for integrations
-
 - **WHEN** a YOLO session invokes a tool that accesses Atlassian data or a user-configured MCP server
 - **THEN** Rovo Dev applies the tool's configured permissions
-
-#### Scenario: Protected runtime controls
-
-- **WHEN** the operator starts a session with the Opal approval preference enabled
-- **THEN** Hull applies the selected network policy and the same container isolation controls used for an ordinary session
 
 ### Requirement: Reproducible native CLI installation
 
@@ -146,44 +119,6 @@ The wrapper SHALL persist `.rovodev` and `.config/acli` in private caller-owned 
 - **WHEN** an operator adds a toolchain recipe whose declared state overlaps the wrapper's configuration directory, `.config/acli`, or the `.local/share/acli` guest cache directory
 - **THEN** the recipe check or the launch-time conflict gate names the path and its owner and the session does not start with that state mount
 
-### Requirement: Skills integration
-
-Repository `.agents/skills` content SHALL be available through the normal workspace mount. Global skills SHALL NOT be mounted by default. Only the exact `HULL_OPAL_AGENTS_DIR=1` SHALL make the shared core mount them, read-only with `nosuid,nodev`; the agent part SHALL add no mount of its own.
-
-#### Scenario: Repository skills
-
-- **WHEN** the workspace contains `.agents/skills`
-- **THEN** Rovo Dev can access those skills at the same relative workspace path without an additional host mount
-
-#### Scenario: Opted-in global skills
-
-- **WHEN** the operator sets `HULL_OPAL_AGENTS_DIR=1` and the global skills directory exists (`~/.agents` on native Linux, `~/.config/hull/shared/.agents` on Podman Machine hosts)
-- **THEN** the shared core mounts its physical path at `/hull-home/.agents` with `ro,nosuid,nodev`
-
-#### Scenario: Missing opted-in global skills
-
-- **WHEN** the operator sets `HULL_OPAL_AGENTS_DIR=1` and the global skills directory does not exist
-- **THEN** the launch stops before any engine query and the directory is not created
-
-#### Scenario: Default global skills boundary
-
-- **WHEN** `HULL_OPAL_AGENTS_DIR` is unset or any value other than exactly `1`
-- **THEN** no host global skills directory is visible inside the session
-
-### Requirement: Shared isolation boundary
-
-The wrapper SHALL preserve the adopted shared launcher's rootless Podman checks, read-only image root, dropped capabilities, no-new-privileges setting, resource budgets, and owned-session cleanup in every network mode.
-
-#### Scenario: Application compatibility requires weaker isolation
-
-- **WHEN** Rovo Dev fails because a required isolation control is active
-- **THEN** the wrapper records the incompatibility and does not silently add privileges, capabilities, writable system paths, or host Podman access
-
-#### Scenario: Temporary native execution is necessary
-
-- **WHEN** a spike demonstrates that the pinned CLI must execute native content from temporary storage
-- **THEN** only the documented shared executable-temporary-storage profile is enabled and all other temporary paths retain their shared restrictions
-
 ### Requirement: Restricted provider networking
 
 Provider sessions SHALL admit only verified Rovo Dev and account destinations recorded in the protected policy. The shipped `rovodev-account` profile SHALL admit exactly `as.atlassian.com:443`, `api.atlassian.com:443`, `api.statsig.com:443`, `mcp.atlassian.com:443`, and `acli.atlassian.com:443`. A required destination that cannot be represented safely SHALL stop the launch with actionable guidance. The wrapper SHALL NOT fall back to unrestricted networking.
@@ -240,26 +175,6 @@ The portable spike tool SHALL use a disposable home and avoid authentication by 
 
 - **WHEN** the operator explicitly selects authenticated probes
 - **THEN** the tool identifies the boundary before login and keeps credentials and sensitive payloads out of its report
-
-### Requirement: Static rendered management help
-
-Wrapper help SHALL come from static files: `help/main.txt` for `--hull-help` and `help/<topic>.txt` for the five management topics. Agent lines SHALL live verbatim in `agent/help.txt` (LF, ASCII), not in a launcher hook. Help SHALL NOT query Podman, the engine, the machine, the installation, or saved preferences, and SHALL NOT require credentials. A missing help file SHALL stop with an actionable error and a non-zero status.
-
-#### Scenario: Agent help is rendered verbatim
-
-- **WHEN** the operator runs `hull-opal.sh --hull-help`
-- **THEN** the output contains the `agent/help.txt` lines about `HULL_OPAL_YOLO` verbatim
-- **AND** `HULL_OPAL_AGENTS_DIR` appears once, among the common variables, and not in the agent lines
-
-#### Scenario: Management topic help resolves locally
-
-- **WHEN** the operator runs `hull-opal.sh --hull-<topic> help` or `--hull-<topic> --help` for toolchain, mirror, acl, netlog or cache
-- **THEN** the launcher prints the corresponding checked-in `help/<topic>.txt` and makes no Podman or state query
-
-#### Scenario: Missing help fails closed
-
-- **WHEN** a required help file is absent from the checkout or installed copy
-- **THEN** the launcher reports the missing path with reinstall or setup guidance and exits with status 1
 
 ### Requirement: Runtime image entrypoint and home
 The runtime image SHALL use `acli` as its entrypoint (invoked by the wrapper with the protected `rovodev` prefix; `--hull-shell` overrides the entrypoint to Bash). Its home SHALL be `/hull-home`, created empty in a layer alongside the `/workspace` working directory, with `HULL_OPAL_CONFIG_DIR=/hull-home/.rovodev`.
