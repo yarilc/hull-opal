@@ -695,7 +695,7 @@ Every container that local enforcement qualification starts from the runtime ima
 - **WHEN** the control probe, peer and security probe run in `/`
 - **THEN** they reach their fixtures by absolute paths and produce the same evidence as before
 
-### Requirement: Runtime modes with an offline default
+### Requirement: Runtime modes with a profile default
 The wrapper SHALL accept `HULL_OPAL_NETWORK=offline|mirror|provider|unrestricted`, with `provider` accepted only for a profile that declares authentication methods. An unset or empty mode SHALL select `provider` with authentication methods and `offline` otherwise. `mirror` SHALL require explicit selection or a validated saved choice. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the boundary; session-writable configuration SHALL NOT broaden it.
 
 #### Scenario: Default and invalid selection
@@ -915,3 +915,10 @@ Restricted preflight and local qualification SHALL resolve default shared config
 #### Scenario: Qualification probes reject persistent mirror cache binding
 - **WHEN** `network/session.py` is invoked with `--probe` together with `--mirror-cache` (or `--mirror-cache-readonly`), or when a proxy container's `EGRESS_MIRROR_CACHE` / `EGRESS_MIRROR_CACHE_RO` environment disagrees with `/config/manifest.json`
 - **THEN** startup fails closed before agent execution without starting the session
+
+### Requirement: Other provider upstreams need named profiles
+Provider mode SHALL admit only the selected profile's hosts. Other upstreams, endpoints and gateways SHALL need separately named, approved profiles; a base profile SHALL NOT be extended in place, and writable settings, keys and extensions SHALL NOT add hosts. Browser callbacks SHALL open no port or host-network exception.
+
+#### Scenario: Other upstream
+- **WHEN** settings name another host
+- **THEN** it is denied, adding no host

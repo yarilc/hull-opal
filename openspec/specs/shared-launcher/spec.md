@@ -316,3 +316,10 @@ Each wrapper SHALL keep the help of its agent-specific variables as static text 
 #### Scenario: Wrapper without agent help
 - **WHEN** a wrapper's `agent/help.txt` is empty
 - **THEN** `--hull-help` prints the common help without an agent part
+
+### Requirement: Agent session settings win over toolchain variables
+The launcher core SHALL apply the agent part's fixed session settings after toolchain and forwarded variables, so those settings keep their values. A toolchain recipe SHALL NOT override them.
+
+#### Scenario: Toolchain sets an agent setting
+- **WHEN** a toolchain sets a variable the agent part fixes
+- **THEN** the session keeps the agent part's value
