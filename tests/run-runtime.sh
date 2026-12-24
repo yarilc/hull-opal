@@ -78,6 +78,10 @@ fi
 # The runner needs the engine socket. Containers it starts keep their labels.
 runner_security=()
 [[ "$selinux" != true ]] || runner_security+=(--security-opt label=disable)
+sample_environment=()
+for name in HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE; do
+    [[ -z "${!name:-}" ]] || sample_environment+=(--env "$name=${!name}")
+done
 podman run --rm --interactive --userns=keep-id --user "$(id -u):$(id -g)" \
     "${runner_security[@]}" \
     --volume "$checkout:$checkout:rw" \
@@ -90,7 +94,7 @@ podman run --rm --interactive --userns=keep-id --user "$(id -u):$(id -g)" \
     --env HULL_RUNTIME_TESTS=1 \
     --env "HULL_OPAL_IMAGE=$image" \
     --env "HULL_TEST_STATE_ROOT=$native_state" \
-    "${guard_environment[@]}" \
+    "${guard_environment[@]}" "${sample_environment[@]}" \
     --env "HULL_TOOLCHAIN_EXAMPLES=${HULL_TOOLCHAIN_EXAMPLES:-0}" \
     --entrypoint python3 "$image" \
     -m unittest discover -s tests -p "$pattern" -v "$@"
